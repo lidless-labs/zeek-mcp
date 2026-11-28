@@ -364,6 +364,109 @@ describe("streaming log bounds", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  describe("dated archive selection", () => {
+    const day = (offset: number) => {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const addArchive = (root: string, date: string, uid: string, ip: string) => {
+      const dir = path.join(root, date);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "conn.log"), JSON.stringify({
+        ts: new Date(`${date}T12:00:00`).getTime() / 1000,
+        uid,
+        "id.orig_h": ip,
+      }));
+    };
+    const config = (root: string) => ({ logDir: root, logArchive: root, logFormat: "json" as const, maxResults: 100, maxDateRangeDays: 7 });
+
+    it("scans every archive from the oldest date through an upper bound, in order", async () => {
+      const root = fixture();
+      const dates = [-2, -1, 0, 1, 2].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `upper-${i}`, "192.0.2.10"));
+      const records = await queryLog(config(root), "conn", undefined, `${dates[4]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(dates.map((_, i) => `upper-${i}`));
+    });
+
+    it("clamps upper-bound-only queries to the most recent configured dates", async () => {
+      const root = fixture();
+      const dates = Array.from({ length: 10 }, (_, i) => i - 7).map(day);
+      dates.forEach((date, i) => addArchive(root, date, `capped-${i}`, "192.0.2.30"));
+      const records = await queryLog({ ...config(root), maxDateRangeDays: 3 }, "conn", undefined, `${dates[9]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["capped-7", "capped-8", "capped-9"]);
+    });
+
+    it("ignores impossible archive dates that normalize to a real calendar date", async () => {
+      const root = fixture();
+      addArchive(root, "2024-02-31", "impossible", "192.0.2.31");
+      addArchive(root, "2024-03-01", "valid", "192.0.2.32");
+      const stat = vi.spyOn(fs, "statSync");
+      const records = await queryLog(config(root), "conn", undefined, "2024-03-02T23:59:59");
+      expect(records.map((record) => record.uid)).toEqual(["valid"]);
+      expect(stat.mock.calls.some(([candidate]) => candidate === path.join(root, "2024-02-31"))).toBe(false);
+    });
+
+    it("includes in-root dated symlinks and skips symlinks outside the archive root", async () => {
+      const root = fixture();
+      const externalRoot = fixture();
+      const insideDate = day(-2);
+      const outsideDate = day(-1);
+      const insideTarget = path.join(root, "archive-target");
+      const outsideTarget = path.join(externalRoot, "archive-target");
+      fs.mkdirSync(insideTarget);
+      fs.mkdirSync(outsideTarget);
+      fs.writeFileSync(path.join(insideTarget, "conn.log"), JSON.stringify({
+        ts: new Date(`${insideDate}T12:00:00`).getTime() / 1000,
+        uid: "inside-symlink",
+        "id.orig_h": "203.0.113.20",
+      }));
+      fs.writeFileSync(path.join(outsideTarget, "conn.log"), JSON.stringify({
+        ts: new Date(`${outsideDate}T12:00:00`).getTime() / 1000,
+        uid: "outside-symlink",
+        "id.orig_h": "192.0.2.21",
+      }));
+      fs.symlinkSync(insideTarget, path.join(root, insideDate), "dir");
+      fs.symlinkSync(outsideTarget, path.join(root, outsideDate), "dir");
+      const records = await queryLog(config(root), "conn", undefined, `${day(0)}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["inside-symlink"]);
+    });
+
+    it("does not step past an upper bound when a local calendar date is skipped", async () => {
+      vi.stubEnv("TZ", "Pacific/Apia");
+      const root = fixture();
+      addArchive(root, "2011-12-29", "apia-before-skip", "198.51.100.30");
+      addArchive(root, "2011-12-31", "apia-upper-bound", "198.51.100.31");
+      addArchive(root, "2012-01-01", "apia-after-bound", "198.51.100.32");
+      const records = await queryLog({ ...config(root), maxDateRangeDays: 3 }, "conn", undefined, "2011-12-31T23:59:59");
+      expect(records.map((record) => record.uid)).toEqual(["apia-before-skip", "apia-upper-bound"]);
+    });
+
+    it("keeps lower-bound-only archive selection through today", async () => {
+      const root = fixture();
+      const dates = [-2, -1, 0].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `lower-${i}`, "198.51.100.10"));
+      const records = await queryLog(config(root), "conn", `${dates[0]}T00:00:00`);
+      expect(records.map((record) => record.uid)).toEqual(dates.map((_, i) => `lower-${i}`));
+    });
+
+    it("keeps both-bound selection limited to the requested dates", async () => {
+      const root = fixture();
+      const dates = [-3, -2, -1, 0].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `bounded-${i}`, "203.0.113.10"));
+      const records = await queryLog(config(root), "conn", `${dates[1]}T00:00:00`, `${dates[3]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["bounded-1", "bounded-2", "bounded-3"]);
+    });
+
+    it("does not include archives newer than an upper bound before the oldest archive", async () => {
+      const root = fixture();
+      addArchive(root, day(2), "too-new", "192.0.2.20");
+      const records = await queryLog(config(root), "conn", undefined, `${day(0)}T23:59:59`);
+      expect(records).toEqual([]);
+    });
+  });
+
   it("retains later rotations containing connections that started in the window", async () => {
     const root = fixture();
     const archive = path.join(root, "2024-02-01");

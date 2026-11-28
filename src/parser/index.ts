@@ -182,6 +182,8 @@ export function resolveLogPath(
     return paths.sort();
   }
 
+  if (!isArchiveDateDirectory(config.logArchive, date)) return paths;
+
   const archivePath = path.join(config.logArchive, date, filename);
   if (fs.existsSync(archivePath)) {
     paths.push(archivePath);
@@ -213,6 +215,19 @@ export function resolveLogPath(
   return paths.sort();
 }
 
+function isArchiveDateDirectory(logArchive: string, date: string): boolean {
+  try {
+    const archiveDatePath = path.join(logArchive, date);
+    if (!fs.statSync(archiveDatePath).isDirectory()) return false;
+    const archiveRoot = fs.realpathSync(logArchive);
+    const archiveDate = fs.realpathSync(archiveDatePath);
+    const relative = path.relative(archiveRoot, archiveDate);
+    return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  } catch {
+    return false;
+  }
+}
+
 export type LogRecords = ZeekRecord[] & { truncated?: true };
 
 // A callback lets query consumers retain only the records their result needs.
@@ -224,7 +239,7 @@ export async function scanLogs(
   visit: (record: ZeekRecord) => void,
   newestFirst = false,
 ): Promise<{ truncated: boolean }> {
-  const dates = getDateRange(timeFrom, timeTo, config.maxDateRangeDays ?? DEFAULT_MAX_DATE_RANGE_DAYS);
+  const dates = getDateRange(timeFrom, timeTo, config.maxDateRangeDays ?? DEFAULT_MAX_DATE_RANGE_DAYS, config.logArchive);
   const fromTs = timeFrom ? new Date(timeFrom).getTime() / 1000 : -Infinity;
   const toTs = timeTo ? new Date(timeTo).getTime() / 1000 : Infinity;
   const maxScan = config.maxScan ?? DEFAULT_MAX_SCAN;
@@ -301,22 +316,51 @@ function rotationInterval(file: string, date: string): { start: number; end: num
   return { start: start.getTime() / 1000, end: end.getTime() / 1000 };
 }
 
-function getDateRange(timeFrom?: string, timeTo?: string, maxDays = DEFAULT_MAX_DATE_RANGE_DAYS): string[] {
+function getDateRange(timeFrom?: string, timeTo?: string, maxDays = DEFAULT_MAX_DATE_RANGE_DAYS, logArchive?: string): string[] {
   if (!timeFrom && !timeTo) return [];
-  const start = new Date(timeFrom ?? timeTo!);
   const end = timeTo ? new Date(timeTo) : new Date();
+  const dateString = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const start = new Date(timeFrom ?? timeTo!);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
     throw new Error("Invalid time range: use ISO 8601 timestamps.");
   }
-  if (start > end) throw new Error("Invalid time range: start must not be after end.");
-  const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-  const days = calendarDay(end) - calendarDay(start) + 1;
+  if (start.getTime() > end.getTime()) throw new Error("Invalid time range: start must not be after end.");
+  let startDate = dateString(start);
+  const endDate = dateString(end);
+  if (!timeFrom && logArchive) {
+    // An upper bound alone still needs every archived day that could contain
+    // matching records, limited to the most recent configured date window.
+    try {
+      const archivedDates = fs.readdirSync(logArchive, { withFileTypes: true })
+        .filter((entry) => {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) return false;
+          const parsed = new Date(`${entry.name}T00:00:00`);
+          const formatted = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+          if (!Number.isFinite(parsed.getTime()) || formatted !== entry.name) return false;
+          return isArchiveDateDirectory(logArchive, entry.name);
+        })
+        .map((entry) => entry.name)
+        .filter((date) => date <= endDate)
+        .sort();
+      if (archivedDates.length > 0) {
+        const latestWindowStart = new Date(`${endDate}T00:00:00Z`);
+        latestWindowStart.setUTCDate(latestWindowStart.getUTCDate() - maxDays + 1);
+        const latestWindowStartDate = latestWindowStart.toISOString().slice(0, 10);
+        startDate = archivedDates[0] > latestWindowStartDate ? archivedDates[0] : latestWindowStartDate;
+      }
+    } catch {
+      // A missing or unreadable archive directory has no discoverable start.
+    }
+  }
+  const startDay = new Date(`${startDate}T00:00:00Z`);
+  const endDay = new Date(`${endDate}T00:00:00Z`);
+  const days = (endDay.getTime() - startDay.getTime()) / 86400000 + 1;
   if (days > maxDays) throw new Error(`Time range exceeds the limit of ${maxDays} days (ZEEK_MAX_DATE_RANGE_DAYS).`);
-  start.setHours(0, 0, 0, 0);
   const dates: string[] = [];
+  const cursor = new Date(startDay);
   for (let i = 0; i < days; i++) {
-    dates.push(`${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`);
-    start.setDate(start.getDate() + 1);
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return dates;
 }
