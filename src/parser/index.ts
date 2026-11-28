@@ -58,6 +58,72 @@ export async function readLogFile(
   return records;
 }
 
+/** Read recent records from the end of a log without loading the full file. */
+export async function readRecentLogRecords(
+  logPath: string,
+  format: "json" | "tsv",
+  sinceTs: number,
+): Promise<ZeekRecord[]> {
+  const stat = await fs.promises.stat(logPath);
+  if (!stat.size) return [];
+
+  let header: TsvHeader | null = null;
+  if (format === "tsv") {
+    const prefix = Buffer.alloc(Math.min(stat.size, 64 * 1024));
+    const fd = await fs.promises.open(logPath, "r");
+    try {
+      await fd.read(prefix, 0, prefix.length, 0);
+    } finally {
+      await fd.close();
+    }
+    const lines = prefix.toString("utf8").split("\n");
+    const directives: string[] = [];
+    for (const line of lines) {
+      if (!line.startsWith("#")) break;
+      directives.push(line);
+    }
+    header = parseTsvHeader(directives);
+    if (!header) return [];
+  }
+
+  const fd = await fs.promises.open(logPath, "r");
+  const records: ZeekRecord[] = [];
+  const blockSize = 64 * 1024;
+  let position = stat.size;
+  let partial = "";
+  let reachedOlderRecord = false;
+  try {
+    while (position > 0 && !reachedOlderRecord) {
+      const length = Math.min(blockSize, position);
+      position -= length;
+      const block = Buffer.alloc(length);
+      await fd.read(block, 0, length, position);
+      const lines = (block.toString("utf8") + partial).split("\n");
+      partial = lines.shift() ?? "";
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const record = format === "json"
+          ? parseJsonLine(lines[i])
+          : header ? parseTsvRecord(lines[i], header) : null;
+        if (!record) continue;
+        if (record.ts < sinceTs) {
+          reachedOlderRecord = true;
+          break;
+        }
+        records.push(record);
+      }
+    }
+    if (position === 0 && !reachedOlderRecord && partial) {
+      const record = format === "json"
+        ? parseJsonLine(partial)
+        : header ? parseTsvRecord(partial, header) : null;
+      if (record && record.ts >= sinceTs) records.push(record);
+    }
+  } finally {
+    await fd.close();
+  }
+  return records.reverse();
+}
+
 export function resolveLogPath(
   config: ZeekConfig,
   logType: LogType,

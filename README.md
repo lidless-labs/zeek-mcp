@@ -292,7 +292,9 @@ zeek-mcp registers **39 tools**. Read-only Zeek/Suricata query and analysis tool
 
 | Tool | Description |
 |------|-------------|
-| `nids_sensor_status` | Live sensor status: log inventory, sizes, freshness, health checks |
+| `nids_sensor_status` | Live sensor status: log inventory, sizes, freshness, capture quality, packet statistics, and health checks |
+
+`nids_sensor_status` reports the latest and worst `capture_loss.log` percentage per peer over the last hour, plus the latest `stats.log` packet counters per peer. Missing files are returned as unavailable with a hint to load Zeek's `policy/misc/capture-loss.zeek` or `policy/misc/stats.zeek` script. `health.captureLossHigh` is true when the latest loss for any peer exceeds `ZEEK_CAPTURE_LOSS_WARN_PERCENT`; in that case `health.zeekActive` is false even if Zeek is still writing logs.
 
 ### External telemetry
 
@@ -339,6 +341,7 @@ PCAP replay creates analysis files and starts Zeek locally or in a container. En
 | `ZEEK_LOG_DIR` | `/opt/zeek/logs/current` | Path to current Zeek logs |
 | `ZEEK_LOG_ARCHIVE` | `/opt/zeek/logs` | Path to archived/rotated logs |
 | `ZEEK_LOG_FORMAT` | `json` | Log format: `json` or `tsv` |
+| `ZEEK_CAPTURE_LOSS_WARN_PERCENT` | `5` | Capture-loss percentage above which `nids_sensor_status` reports degraded health |
 | `ZEEK_MAX_RESULTS` | `1000` | Maximum results per query |
 | `ZEEK_MAX_SCAN` | `1000000` | Maximum input lines scanned per query across selected files, including comments and malformed lines. Queries stop at this budget and report `truncated: true`. Read failures also report incomplete results with this flag. |
 | `ZEEK_MAX_DATE_RANGE_DAYS` | `31` | Maximum calendar dates in a query window. Larger ranges are rejected before log-directory access. |
