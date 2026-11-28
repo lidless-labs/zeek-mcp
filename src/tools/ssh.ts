@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -8,7 +9,8 @@ export function registerSshTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_query_ssh",
     "Search Zeek SSH connection logs. Filter by source/destination IP, authentication status, and connection direction.",
     {
@@ -20,7 +22,6 @@ export function registerSshTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       limit: z.number().int().min(1).max(10000).default(100).describe("Max results"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];
@@ -64,7 +65,8 @@ export function registerSshTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_ssh_bruteforce",
     "Detect SSH brute force attempts by identifying sources with multiple failed authentication attempts exceeding a threshold.",
     {
@@ -72,7 +74,6 @@ export function registerSshTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       threshold: z.number().int().min(1).default(5).describe("Minimum failed attempts to flag (default 5)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {

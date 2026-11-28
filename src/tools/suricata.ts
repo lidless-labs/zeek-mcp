@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import * as fs from "node:fs";
@@ -137,7 +138,8 @@ async function tailEveLog(
 export function registerSuricataTools(server: McpServer): void {
   const config = getSuricataConfig();
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "suricata_query_alerts",
     "Search Suricata IDS/IPS alerts from eve.json. Filter by signature, severity, source/destination IP, protocol, and time range. Returns the most recent alerts matching the criteria.",
     {
@@ -238,7 +240,8 @@ export function registerSuricataTools(server: McpServer): void {
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "suricata_alert_summary",
     "Get a high-level summary of Suricata alerts: top signatures, categories, severity distribution, top source/destination IPs, and alert timeline.",
     {
@@ -321,7 +324,8 @@ export function registerSuricataTools(server: McpServer): void {
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "suricata_correlate_zeek",
     "Cross-reference a Suricata alert with Zeek logs using community_id or IP/port/time matching. Returns the Suricata alert details alongside instructions to investigate the same flow in Zeek.",
     {
@@ -415,7 +419,8 @@ export function registerSuricataTools(server: McpServer): void {
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "suricata_eve_stats",
     "Get Suricata engine statistics from eve.json stats events: packet counts, decoder stats, flow metrics, and detection engine performance.",
     {},
