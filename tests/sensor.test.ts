@@ -13,7 +13,7 @@ describe("Sensor status", () => {
   async function readStatus(logDir: string, logFormat: "json" | "tsv" = "json", captureLossWarnPercent = 5) {
     let handler: (() => Promise<unknown>) | undefined;
     const server = {
-      tool: (_name: string, _description: string, _schema: object, callback: () => Promise<unknown>) => {
+      registerTool: (_name: string, _config: unknown, callback: () => Promise<unknown>) => {
         handler = callback;
       },
     } as unknown as McpServer;
