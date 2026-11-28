@@ -1,3 +1,4 @@
+import { registerReadOnlyTool, registerWriteTool } from "./annotations.js";
 import { checkMutationAllowed } from "./mutation.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -55,7 +56,8 @@ export function registerPcapTools(server: McpServer): void {
   const config = getPcapConfig();
   const allowMutation = process.env.ZEEK_ALLOW_MUTATION === "1";
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "pcap_list",
     "List available PCAP files in the capture directory with file sizes and timestamps.",
     {},
@@ -109,7 +111,8 @@ export function registerPcapTools(server: McpServer): void {
     },
   );
 
-  server.tool(
+  registerWriteTool(
+    server,
     "pcap_analyze",
     "Replay a PCAP file through Zeek and return the generated log summary. Creates connection, DNS, HTTP, SSL, and other logs from the packet capture. Useful for forensic analysis of captured traffic. Requires ZEEK_ALLOW_MUTATION=1 and confirm: true.",
     {
@@ -118,7 +121,6 @@ export function registerPcapTools(server: McpServer): void {
       scripts: z.array(z.string()).optional().describe("Additional Zeek scripts to load (e.g. 'protocols/ssl/log-hostcerts-only')"),
       timeoutSeconds: z.number().int().min(10).max(600).default(120).describe("Analysis timeout in seconds"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     async (params) => {
       const gate = checkMutationAllowed(allowMutation, params, "pcap_analyze");
       if (!gate.allowed) return gate.response;

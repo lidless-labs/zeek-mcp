@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -8,7 +9,8 @@ export function registerBeaconingTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_detect_beaconing",
     "Detect potential C2 beaconing by analyzing connection interval regularity. Finds source-destination pairs with suspiciously consistent callback intervals (low jitter). Higher scores indicate more regular beaconing patterns.",
     {
@@ -20,7 +22,6 @@ export function registerBeaconingTools(
       maxJitterPercent: z.number().min(0).max(100).default(30).describe("Maximum jitter percentage to flag as beaconing (default 30)"),
       minScore: z.number().min(0).max(100).default(50).describe("Minimum beacon score to include in results (default 50)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters = [];

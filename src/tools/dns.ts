@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -9,7 +10,8 @@ export function registerDnsTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_query_dns",
     "Search Zeek DNS query logs. Supports wildcard domain matching, query type filtering, and response code filtering.",
     {
@@ -22,7 +24,6 @@ export function registerDnsTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       limit: z.number().int().min(1).max(10000).default(100).describe("Max results"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];
@@ -73,14 +74,14 @@ export function registerDnsTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_dns_summary",
     "DNS query statistics - top queried domains, NXDOMAIN counts (potential DGA detection), query type distribution, and top DNS clients.",
     {
       timeFrom: z.string().optional().describe("Start time (ISO 8601)"),
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {
@@ -122,7 +123,8 @@ export function registerDnsTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_dns_tunneling_check",
     "Detect potential DNS tunneling by analyzing query entropy, subdomain lengths, and TXT/NULL query volumes.",
     {
@@ -130,7 +132,6 @@ export function registerDnsTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       entropyThreshold: z.number().default(3.5).describe("Shannon entropy threshold for flagging suspicious queries (default 3.5)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {
