@@ -294,7 +294,7 @@ zeek-mcp registers **39 tools**. Read-only Zeek/Suricata query and analysis tool
 |------|-------------|
 | `nids_sensor_status` | Live sensor status: log inventory, sizes, freshness, capture quality, packet statistics, and health checks |
 
-`nids_sensor_status` reports the latest and worst `capture_loss.log` percentage per peer over the last hour, plus the latest `stats.log` packet counters per peer. Missing files are returned as unavailable with a hint to load Zeek's `policy/misc/capture-loss.zeek` or `policy/misc/stats.zeek` script. `health.captureLossHigh` is true when the latest loss for any peer exceeds `ZEEK_CAPTURE_LOSS_WARN_PERCENT`; in that case `health.zeekActive` is false even if Zeek is still writing logs.
+`nids_sensor_status` reports the latest and worst `capture_loss.log` percentage per peer over the last hour, plus the latest documented `stats.log` counters per peer. Missing or unreadable files are returned as unavailable with a hint to load Zeek's `policy/misc/capture-loss.zeek` or `policy/misc/stats.zeek` script. Capture-loss data without a record in the last hour is marked stale with its last timestamp. `health.captureLossHigh` is true when the latest loss for any peer exceeds `ZEEK_CAPTURE_LOSS_WARN_PERCENT`; in that case `health.zeekActive` is false even if Zeek is still writing logs.
 
 ### External telemetry
 
@@ -320,7 +320,7 @@ PCAP replay still requires `ZEEK_ALLOW_MUTATION=1` and `confirm: true`. Script a
 
 ## Supported Log Types
 
-conn, dns, http, ssl, files, notice, weird, x509, smtp, ssh, dpd, software, dhcp, ntp, ocsp, websocket
+conn, dns, http, ssl, files, notice, weird, x509, smtp, ssh, dpd, software, dhcp, ntp, ocsp, websocket, capture_loss, stats
 
 ## Configuration
 

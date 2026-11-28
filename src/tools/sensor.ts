@@ -73,19 +73,33 @@ interface CaptureLossPeer {
 }
 
 async function getCaptureLoss(config: ZeekConfig): Promise<
-  | { status: "unavailable"; hint: string; warnPercent: number }
+  | { status: "unavailable"; hint: string; error: string; warnPercent: number }
+  | { status: "stale"; hint: string; lastTs: number | null; warnPercent: number }
   | { status: "available"; windowMinutes: number; warnPercent: number; peers: CaptureLossPeer[] }
 > {
-  const warnPercent = getCaptureLossWarnPercent();
+  const warnPercent = config.captureLossWarnPercent ?? 5;
   const filePath = path.join(config.logDir, "capture_loss.log");
-  if (!fs.existsSync(filePath)) {
-    return { status: "unavailable", hint: "Load Zeek's policy/misc/capture-loss.zeek script to produce capture_loss.log.", warnPercent };
+  const hint = "Load Zeek's policy/misc/capture-loss.zeek script to produce capture_loss.log.";
+  const sinceTs = Date.now() / 1000 - 60 * 60;
+  let records: ZeekRecord[];
+  try {
+    records = await readRecentLogRecords(filePath, config.logFormat, sinceTs, true);
+  } catch (error) {
+    return { status: "unavailable", hint, error: errorMessage(error), warnPercent };
   }
 
-  const sinceTs = Date.now() / 1000 - 60 * 60;
-  const records = await readRecentLogRecords(filePath, config.logFormat, sinceTs);
+  const recentRecords = records.filter((record) => record.ts >= sinceTs);
+  if (recentRecords.length === 0) {
+    const lastRecord = records.at(-1);
+    return {
+      status: "stale",
+      hint: "No capture-loss records were written in the last hour.",
+      lastTs: lastRecord?.ts ?? null,
+      warnPercent,
+    };
+  }
   const byPeer = new Map<string, CaptureLossPeer>();
-  for (const record of records) {
+  for (const record of recentRecords) {
     const percent = numeric(record.percent_lost);
     if (percent === undefined || !Number.isFinite(record.ts) || record.ts < sinceTs) continue;
     const peer = String(record.peer ?? "unknown");
@@ -104,20 +118,29 @@ async function getCaptureLoss(config: ZeekConfig): Promise<
 }
 
 async function getPacketStats(config: ZeekConfig): Promise<
-  | { status: "unavailable"; hint: string }
+  | { status: "unavailable"; hint: string; error: string }
   | { status: "available"; windowMinutes: number; latest: ZeekRecord[] }
 > {
   const filePath = path.join(config.logDir, "stats.log");
-  if (!fs.existsSync(filePath)) {
-    return { status: "unavailable", hint: "Load Zeek's policy/misc/stats.zeek script to produce stats.log." };
-  }
+  const hint = "Load Zeek's policy/misc/stats.zeek script to produce stats.log.";
   const sinceTs = Date.now() / 1000 - 60 * 60;
-  const records = await readRecentLogRecords(filePath, config.logFormat, sinceTs);
+  let records: ZeekRecord[];
+  try {
+    records = await readRecentLogRecords(filePath, config.logFormat, sinceTs);
+  } catch (error) {
+    return { status: "unavailable", hint, error: errorMessage(error) };
+  }
   const latestByPeer = new Map<string, ZeekRecord>();
   for (const record of records) {
     if (!Number.isFinite(record.ts) || record.ts < sinceTs) continue;
     const peer = String(record.peer ?? "unknown");
-    if (!latestByPeer.has(peer) || record.ts > latestByPeer.get(peer)!.ts) latestByPeer.set(peer, record);
+    if (!latestByPeer.has(peer) || record.ts > latestByPeer.get(peer)!.ts) {
+      const projected: ZeekRecord = { ts: record.ts, peer };
+      for (const field of ["pkts_proc", "bytes_recv", "pkts_dropped", "pkts_link", "mem"]) {
+        if (record[field] !== undefined) projected[field] = record[field];
+      }
+      latestByPeer.set(peer, projected);
+    }
   }
   return { status: "available", windowMinutes: 60, latest: [...latestByPeer.values()] };
 }
@@ -127,9 +150,8 @@ function numeric(value: unknown): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-function getCaptureLossWarnPercent(): number {
-  const value = Number(process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT ?? "5");
-  return Number.isFinite(value) && value >= 0 ? value : 5;
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface LogFileInfo {

@@ -63,6 +63,7 @@ export async function readRecentLogRecords(
   logPath: string,
   format: "json" | "tsv",
   sinceTs: number,
+  includeLastBeforeSince = false,
 ): Promise<ZeekRecord[]> {
   const stat = await fs.promises.stat(logPath);
   if (!stat.size) return [];
@@ -89,8 +90,9 @@ export async function readRecentLogRecords(
   const fd = await fs.promises.open(logPath, "r");
   const records: ZeekRecord[] = [];
   const blockSize = 64 * 1024;
+  const maxPartialLineBytes = 1024 * 1024;
   let position = stat.size;
-  let partial = "";
+  let partial = Buffer.alloc(0);
   let reachedOlderRecord = false;
   try {
     while (position > 0 && !reachedOlderRecord) {
@@ -98,25 +100,41 @@ export async function readRecentLogRecords(
       position -= length;
       const block = Buffer.alloc(length);
       await fd.read(block, 0, length, position);
-      const lines = (block.toString("utf8") + partial).split("\n");
-      partial = lines.shift() ?? "";
-      for (let i = lines.length - 1; i >= 0; i--) {
+      const firstNewline = block.indexOf(0x0a);
+      const firstLineLength = firstNewline < 0 ? partial.length + block.length : partial.length + firstNewline;
+      if (firstLineLength > maxPartialLineBytes) {
+        throw new Error(`Log record exceeds ${maxPartialLineBytes} bytes while reading recent records.`);
+      }
+      const data = Buffer.concat([block, partial]);
+      let lineEnd = data.length;
+      let newline = data.lastIndexOf(0x0a);
+      while (newline >= 0) {
+        const line = data.subarray(newline + 1, lineEnd).toString("utf8");
         const record = format === "json"
-          ? parseJsonLine(lines[i])
-          : header ? parseTsvRecord(lines[i], header) : null;
+          ? parseJsonLine(line)
+          : header ? parseTsvRecord(line, header) : null;
+        lineEnd = newline;
+        newline = data.lastIndexOf(0x0a, newline - 1);
         if (!record) continue;
         if (record.ts < sinceTs) {
+          if (includeLastBeforeSince) records.push(record);
           reachedOlderRecord = true;
           break;
         }
         records.push(record);
       }
+      if (reachedOlderRecord) break;
+      partial = Buffer.from(data.subarray(0, lineEnd));
+      if (partial.length > maxPartialLineBytes) {
+        throw new Error(`Log record exceeds ${maxPartialLineBytes} bytes while reading recent records.`);
+      }
     }
-    if (position === 0 && !reachedOlderRecord && partial) {
+    if (position === 0 && !reachedOlderRecord && partial.length > 0) {
+      const line = partial.toString("utf8");
       const record = format === "json"
-        ? parseJsonLine(partial)
-        : header ? parseTsvRecord(partial, header) : null;
-      if (record && record.ts >= sinceTs) records.push(record);
+        ? parseJsonLine(line)
+        : header ? parseTsvRecord(line, header) : null;
+      if (record && (record.ts >= sinceTs || includeLastBeforeSince)) records.push(record);
     }
   } finally {
     await fd.close();

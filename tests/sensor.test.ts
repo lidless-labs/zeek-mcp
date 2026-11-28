@@ -3,20 +3,21 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import type { ZeekConfig } from "../src/config.js";
+import { readRecentLogRecords } from "../src/parser/index.js";
 import { registerSensorTools } from "../src/tools/sensor.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 const TEST_DATA_DIR = path.join(process.cwd(), "test-data");
 
 describe("Sensor status", () => {
-  async function readStatus(logDir: string) {
+  async function readStatus(logDir: string, logFormat: "json" | "tsv" = "json") {
     let handler: (() => Promise<unknown>) | undefined;
     const server = {
       tool: (_name: string, _description: string, _schema: object, callback: () => Promise<unknown>) => {
         handler = callback;
       },
     } as unknown as McpServer;
-    registerSensorTools(server, { logDir, logArchive: logDir, logFormat: "json", maxResults: 1000 });
+    registerSensorTools(server, { logDir, logArchive: logDir, logFormat, maxResults: 1000, captureLossWarnPercent: 5 });
     return JSON.parse((await handler!() as { content: Array<{ text: string }> }).content[0].text);
   }
 
@@ -31,22 +32,42 @@ describe("Sensor status", () => {
     };
   }
 
-  it("reports latest and worst capture loss and flags high loss", withSensorLogs(async (logDir) => {
+  it("uses each peer's latest percentage for health and keeps its one-hour worst", withSensorLogs(async (logDir) => {
     const now = Date.now() / 1000;
     fs.writeFileSync(path.join(logDir, "conn.log"), "{}\n");
     fs.writeFileSync(path.join(logDir, "capture_loss.log"), [
-      JSON.stringify({ ts: now - 120, peer: "sensor.example.com", percent_lost: 2 }),
-      JSON.stringify({ ts: now, peer: "sensor.example.com", percent_lost: 12 }),
+      JSON.stringify({ ts: now - 30 * 60, peer: "a.example.com", percent_lost: 20 }),
+      JSON.stringify({ ts: now - 60, peer: "a.example.com", percent_lost: 0.4 }),
+      JSON.stringify({ ts: now, peer: "b.example.com", percent_lost: 1 }),
     ].join("\n") + "\n");
     fs.writeFileSync(path.join(logDir, "stats.log"), JSON.stringify({
-      ts: now, peer: "sensor.example.com", pkts_proc: 900, bytes_recv: 64000, pkts_dropped: 108,
+      ts: now, peer: "sensor.example.com", pkts_proc: 900, bytes_recv: 64000,
+      pkts_dropped: 108, pkts_link: 1008, mem: 4096, ignored: "not a documented counter",
     }) + "\n");
 
     const status = await readStatus(logDir);
-    expect(status.captureLoss.peers).toEqual([{
-      peer: "sensor.example.com", latestPercentLost: 12, worstPercentLost: 12, latestTs: now,
-    }]);
-    expect(status.packetStats.latest[0]).toMatchObject({ pkts_proc: 900, bytes_recv: 64000, pkts_dropped: 108 });
+    expect(status.captureLoss.peers).toEqual([
+      { peer: "a.example.com", latestPercentLost: 0.4, worstPercentLost: 20, latestTs: now - 60 },
+      { peer: "b.example.com", latestPercentLost: 1, worstPercentLost: 1, latestTs: now },
+    ]);
+    expect(status.packetStats.latest[0]).toEqual({
+      ts: now, peer: "sensor.example.com", pkts_proc: 900, bytes_recv: 64000,
+      pkts_dropped: 108, pkts_link: 1008, mem: 4096,
+    });
+    expect(status.health.captureLossHigh).toBe(false);
+    expect(status.health.zeekActive).toBe(true);
+  }));
+
+  it("flags high loss when only the second peer exceeds the threshold", withSensorLogs(async (logDir) => {
+    const now = Date.now() / 1000;
+    fs.writeFileSync(path.join(logDir, "conn.log"), "{}\n");
+    fs.writeFileSync(path.join(logDir, "capture_loss.log"), [
+      JSON.stringify({ ts: now, peer: "a.example.com", percent_lost: 1 }),
+      JSON.stringify({ ts: now, peer: "b.example.com", percent_lost: 12 }),
+    ].join("\n") + "\n");
+
+    const status = await readStatus(logDir);
+    expect(status.captureLoss.peers.map((peer: { latestPercentLost: number }) => peer.latestPercentLost)).toEqual([1, 12]);
     expect(status.health.captureLossHigh).toBe(true);
     expect(status.health.zeekActive).toBe(false);
   }));
@@ -71,11 +92,60 @@ describe("Sensor status", () => {
 
     expect(status.captureLoss.status).toBe("unavailable");
     expect(status.captureLoss.hint).toContain("capture-loss.zeek");
+    expect(status.captureLoss.error).toContain("ENOENT");
     expect(status.packetStats.status).toBe("unavailable");
     expect(status.packetStats.hint).toContain("stats.zeek");
+    expect(status.packetStats.error).toContain("ENOENT");
     expect(status.zeek.totalFiles).toBe(1);
     expect(status.health.zeekActive).toBe(true);
     expect(status.health.captureLossHigh).toBe(false);
+  }));
+
+  it("reports unreadable quality logs as unavailable without failing sensor status", withSensorLogs(async (logDir) => {
+    fs.mkdirSync(path.join(logDir, "capture_loss.log"));
+    const status = await readStatus(logDir);
+
+    expect(status.captureLoss.status).toBe("unavailable");
+    expect(status.captureLoss.hint).toContain("capture-loss.zeek");
+    expect(status.captureLoss.error).toContain("EISDIR");
+    expect(status.health.captureLossHigh).toBe(false);
+  }));
+
+  it("reports the last capture-loss timestamp when records are stale", withSensorLogs(async (logDir) => {
+    const lastTs = Date.now() / 1000 - 3700;
+    fs.writeFileSync(path.join(logDir, "capture_loss.log"), JSON.stringify({
+      ts: lastTs, peer: "sensor.example.com", percent_lost: 2,
+    }) + "\n");
+
+    const status = await readStatus(logDir);
+    expect(status.captureLoss).toMatchObject({ status: "stale", lastTs });
+    expect(status.health.captureLossHigh).toBe(false);
+  }));
+
+  it("reads both recent quality logs from Zeek TSV fixtures", withSensorLogs(async (logDir) => {
+    const now = Date.now() / 1000;
+    fs.writeFileSync(path.join(logDir, "capture_loss.log"), [
+      "#separator \\x09",
+      "#fields\tts\tts_delta\tpeer\tgaps\tacks\tpercent_lost",
+      "#types\ttime\tinterval\tstring\tcount\tcount\tdouble",
+      `${now}\t10\tsensor.example.com\t4\t100\t0.4`,
+      "#close\t2026-11-28-00-00-00",
+      "",
+    ].join("\n"));
+    fs.writeFileSync(path.join(logDir, "stats.log"), [
+      "#separator \\x09",
+      "#fields\tts\tpeer\tpkts_proc\tbytes_recv\tpkts_dropped\tpkts_link\tmem",
+      "#types\ttime\tstring\tcount\tcount\tcount\tcount\tcount",
+      `${now}\tsensor.example.com\t900\t64000\t108\t1008\t4096`,
+      "#close\t2026-11-28-00-00-00",
+      "",
+    ].join("\n"));
+
+    const sinceTs = now - 60 * 60;
+    const capture = await readRecentLogRecords(path.join(logDir, "capture_loss.log"), "tsv", sinceTs);
+    const stats = await readRecentLogRecords(path.join(logDir, "stats.log"), "tsv", sinceTs);
+    expect(capture[0]).toMatchObject({ peer: "sensor.example.com", percent_lost: 0.4 });
+    expect(stats[0]).toMatchObject({ pkts_proc: 900, bytes_recv: 64000, pkts_dropped: 108, pkts_link: 1008, mem: 4096 });
   }));
 
   it("should list available log files in test-data directory", () => {

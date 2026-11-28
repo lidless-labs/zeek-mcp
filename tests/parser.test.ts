@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { gzipSync } from "node:zlib";
 import { getConfig } from "../src/config.js";
-import { readLogFile, queryLog } from "../src/parser/index.js";
+import { readLogFile, readRecentLogRecords, queryLog } from "../src/parser/index.js";
 import * as path from "node:path";
 
 vi.mock("node:fs", async (original) => ({ ...await original<typeof import("node:fs")>() }));
@@ -263,6 +263,13 @@ describe("streaming log bounds", () => {
     expect(predicate).toHaveBeenCalledTimes(13);
   });
 
+  it("rejects a partial tail line larger than one megabyte", async () => {
+    const root = fixture();
+    const file = path.join(root, "capture_loss.log");
+    fs.writeFileSync(file, `${"x".repeat(1024 * 1024 + 1)}\n`);
+    await expect(readRecentLogRecords(file, "json", 0)).rejects.toThrow("exceeds 1048576 bytes");
+  });
+
   it("charges malformed and comment lines against the scan budget", async () => {
     const root = fixture();
     fs.writeFileSync(path.join(root, "conn.log"), "invalid\n// comment\n".repeat(10) + JSON.stringify({ ts: 1 }));
@@ -279,6 +286,33 @@ describe("streaming log bounds", () => {
       }
       vi.stubEnv(name, "7");
       expect(getConfig()[name === "ZEEK_MAX_SCAN" ? "maxScan" : "maxDateRangeDays"]).toBe(7);
+    });
+  });
+
+  describe("capture-loss warning threshold", () => {
+    it("defaults when unset or blank and accepts values from 0 through 100", () => {
+      const previous = process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT;
+      try {
+        delete process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT;
+        expect(getConfig().captureLossWarnPercent).toBe(5);
+      } finally {
+        if (previous !== undefined) process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT = previous;
+      }
+
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", "");
+      expect(getConfig().captureLossWarnPercent).toBe(5);
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", "  ");
+      expect(getConfig().captureLossWarnPercent).toBe(5);
+
+      for (const value of ["0", "0.4", "5", "100"]) {
+        vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", value);
+        expect(getConfig().captureLossWarnPercent).toBe(Number(value));
+      }
+    });
+
+    it.each(["-0.1", "100.1", "NaN", "Infinity", "invalid"])("rejects %s", (value) => {
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", value);
+      expect(() => getConfig()).toThrow("ZEEK_CAPTURE_LOSS_WARN_PERCENT");
     });
   });
 

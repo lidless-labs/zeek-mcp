@@ -442,10 +442,12 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
     { name: "percent_lost", type: "double", description: "Percentage of packets lost in the interval" },
   ],
   stats: [
-    { name: "ts", type: "time", description: "Interval timestamp" },
-    { name: "peer", type: "string", description: "Peer reporting packet statistics" },
-    { name: "pkts_proc", type: "count", description: "Packets processed" },
-    { name: "bytes_recv", type: "count", description: "Bytes received" },
-    { name: "pkts_dropped", type: "count", description: "Packets dropped" },
+    { name: "ts", type: "time", description: "Timestamp of this stats interval" },
+    { name: "peer", type: "string", description: "Peer reporting these interval statistics" },
+    { name: "pkts_proc", type: "count", description: "Packets processed during this stats interval" },
+    { name: "bytes_recv", type: "count", description: "Bytes received during this stats interval" },
+    { name: "pkts_dropped", type: "count", description: "Packets dropped during this stats interval" },
+    { name: "pkts_link", type: "count", description: "Packets observed at the link layer during this stats interval" },
+    { name: "mem", type: "count", description: "Memory usage in bytes during this stats interval" },
   ],
 };
