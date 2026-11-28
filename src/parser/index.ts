@@ -307,14 +307,32 @@ function getDateRange(timeFrom?: string, timeTo?: string, maxDays = DEFAULT_MAX_
   let start = new Date(timeFrom ?? timeTo!);
   if (!timeFrom && logArchive) {
     // An upper bound alone still needs every archived day that could contain
-    // matching records. Start at the oldest archive no later than the bound.
+    // matching records, limited to the most recent configured date window.
     try {
       const archivedDates = fs.readdirSync(logArchive, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(entry.name))
+        .filter((entry) => {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) return false;
+          const parsed = new Date(`${entry.name}T00:00:00`);
+          const formatted = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+          if (!Number.isFinite(parsed.getTime()) || formatted !== entry.name) return false;
+          if (entry.isDirectory()) return true;
+          if (!entry.isSymbolicLink()) return false;
+          try {
+            return fs.statSync(path.join(logArchive, entry.name)).isDirectory();
+          } catch {
+            return false;
+          }
+        })
         .map((entry) => entry.name)
         .filter((date) => new Date(`${date}T00:00:00`).getTime() <= end.getTime())
         .sort();
-      if (archivedDates.length > 0) start = new Date(`${archivedDates[0]}T00:00:00`);
+      if (archivedDates.length > 0) {
+        const oldestArchive = new Date(`${archivedDates[0]}T00:00:00`);
+        const latestWindowStart = new Date(end);
+        latestWindowStart.setHours(0, 0, 0, 0);
+        latestWindowStart.setDate(latestWindowStart.getDate() - maxDays + 1);
+        start = oldestArchive > latestWindowStart ? oldestArchive : latestWindowStart;
+      }
     } catch {
       // A missing or unreadable archive directory has no discoverable start.
     }

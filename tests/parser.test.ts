@@ -369,7 +369,7 @@ describe("streaming log bounds", () => {
       const date = new Date();
       date.setHours(12, 0, 0, 0);
       date.setDate(date.getDate() + offset);
-      return date.toISOString().slice(0, 10);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     };
     const addArchive = (root: string, date: string, uid: string, ip: string) => {
       const dir = path.join(root, date);
@@ -388,6 +388,37 @@ describe("streaming log bounds", () => {
       dates.forEach((date, i) => addArchive(root, date, `upper-${i}`, "192.0.2.10"));
       const records = await queryLog(config(root), "conn", undefined, `${dates[4]}T23:59:59`);
       expect(records.map((record) => record.uid)).toEqual(dates.map((_, i) => `upper-${i}`));
+    });
+
+    it("clamps upper-bound-only queries to the most recent configured dates", async () => {
+      const root = fixture();
+      const dates = Array.from({ length: 10 }, (_, i) => i - 7).map(day);
+      dates.forEach((date, i) => addArchive(root, date, `capped-${i}`, "192.0.2.30"));
+      const records = await queryLog({ ...config(root), maxDateRangeDays: 3 }, "conn", undefined, `${dates[9]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["capped-7", "capped-8", "capped-9"]);
+    });
+
+    it("ignores impossible archive dates that normalize to a real calendar date", async () => {
+      const root = fixture();
+      addArchive(root, "2024-02-31", "impossible", "192.0.2.31");
+      addArchive(root, "2024-03-01", "valid", "192.0.2.32");
+      const records = await queryLog(config(root), "conn", undefined, "2024-03-02T23:59:59");
+      expect(records.map((record) => record.uid)).toEqual(["valid"]);
+    });
+
+    it("discovers dated archive directories through symlinks", async () => {
+      const root = fixture();
+      const date = day(-1);
+      const target = path.join(root, "archive-target");
+      fs.mkdirSync(target);
+      fs.writeFileSync(path.join(target, "conn.log"), JSON.stringify({
+        ts: new Date(`${date}T12:00:00`).getTime() / 1000,
+        uid: "symlinked",
+        "id.orig_h": "203.0.113.20",
+      }));
+      fs.symlinkSync(target, path.join(root, date), "dir");
+      const records = await queryLog(config(root), "conn", undefined, `${day(0)}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["symlinked"]);
     });
 
     it("keeps lower-bound-only archive selection through today", async () => {
