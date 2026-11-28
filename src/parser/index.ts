@@ -58,6 +58,110 @@ export async function readLogFile(
   return records;
 }
 
+/** Read recent records from the end of a log without loading the full file. */
+export async function readRecentLogRecords(
+  logPath: string,
+  format: "json" | "tsv",
+  sinceTs: number,
+  includeLastBeforeSince = false,
+): Promise<ZeekRecord[]> {
+  const stat = await fs.promises.stat(logPath);
+  if (!stat.size) return [];
+
+  const fd = await fs.promises.open(logPath, "r");
+  try {
+    let header: TsvHeader | null = null;
+    let bytesScanned = 0;
+    if (format === "tsv") {
+      const prefix = Buffer.alloc(Math.min(stat.size, 64 * 1024));
+      const { bytesRead } = await fd.read(prefix, 0, prefix.length, 0);
+      bytesScanned += bytesRead;
+      const lines = prefix.toString("utf8", 0, bytesRead).split("\n");
+      const directives: string[] = [];
+      for (const line of lines) {
+        if (!line.startsWith("#")) break;
+        directives.push(line);
+      }
+      header = parseTsvHeader(directives);
+      if (!header) return [];
+    }
+
+    const records: ZeekRecord[] = [];
+    const blockSize = 64 * 1024;
+    const maxBytesScanned = 16 * 1024 * 1024;
+    const maxPartialLineBytes = 1_000_000;
+    let position = stat.size;
+    let partial = Buffer.alloc(0);
+    let reachedOlderRecord = false;
+    while (position > 0 && !reachedOlderRecord) {
+      const remainingBudget = maxBytesScanned - bytesScanned;
+      if (remainingBudget <= 0) break;
+      const length = Math.min(blockSize, position, remainingBudget);
+      const blockStart = position - length;
+      const block = Buffer.alloc(length);
+      let bytesReadTotal = 0;
+      while (bytesReadTotal < length) {
+        const result = await fd.read(
+          block,
+          bytesReadTotal,
+          length - bytesReadTotal,
+          blockStart + bytesReadTotal,
+        );
+        if (result.bytesRead === 0) {
+          throw new Error("Log file changed while reading recent records.");
+        }
+        bytesReadTotal += result.bytesRead;
+      }
+      bytesScanned += bytesReadTotal;
+      position = blockStart;
+      const completeBlock = block.subarray(0, bytesReadTotal);
+      const lastNewline = completeBlock.lastIndexOf(0x0a);
+      const joinedLineBytes = completeBlock.length - lastNewline - 1 + partial.length;
+      if (joinedLineBytes > maxPartialLineBytes) {
+        throw new Error(`Log record exceeds ${maxPartialLineBytes} bytes while reading recent records.`);
+      }
+
+      const data = Buffer.concat([completeBlock, partial]);
+      let lineEnd = data.length;
+      let newline = data.lastIndexOf(0x0a);
+      while (newline >= 0) {
+        const line = data.subarray(newline + 1, lineEnd).toString("utf8");
+        const record = format === "json"
+          ? parseJsonLine(line)
+          : header ? parseTsvRecord(line, header) : null;
+        lineEnd = newline;
+        newline = data.lastIndexOf(0x0a, newline - 1);
+        if (!record) continue;
+        if (!Number.isFinite(record.ts)) continue;
+        if (record.ts < sinceTs) {
+          if (includeLastBeforeSince) records.push(record);
+          reachedOlderRecord = true;
+          break;
+        }
+        records.push(record);
+      }
+      if (reachedOlderRecord) break;
+      partial = Buffer.from(data.subarray(0, lineEnd));
+      if (partial.length > maxPartialLineBytes) {
+        throw new Error(`Log record exceeds ${maxPartialLineBytes} bytes while reading recent records.`);
+      }
+    }
+    if (position === 0 && !reachedOlderRecord && partial.length > 0) {
+      const line = partial.toString("utf8");
+      const record = format === "json"
+        ? parseJsonLine(line)
+        : header ? parseTsvRecord(line, header) : null;
+      if (record && (record.ts >= sinceTs || includeLastBeforeSince)) records.push(record);
+    }
+    if (position > 0 && !reachedOlderRecord && bytesScanned >= maxBytesScanned) {
+      throw new Error(`Log tail exceeds ${maxBytesScanned} bytes while reading recent records.`);
+    }
+    return records.reverse();
+  } finally {
+    await fd.close();
+  }
+}
+
 export function resolveLogPath(
   config: ZeekConfig,
   logType: LogType,

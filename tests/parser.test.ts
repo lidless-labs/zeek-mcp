@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { gzipSync } from "node:zlib";
 import { getConfig } from "../src/config.js";
-import { readLogFile, queryLog } from "../src/parser/index.js";
+import { readLogFile, readRecentLogRecords, queryLog } from "../src/parser/index.js";
 import * as path from "node:path";
 
 vi.mock("node:fs", async (original) => ({ ...await original<typeof import("node:fs")>() }));
@@ -263,6 +263,53 @@ describe("streaming log bounds", () => {
     expect(predicate).toHaveBeenCalledTimes(13);
   });
 
+  it("rejects a partial tail line larger than one megabyte", async () => {
+    const root = fixture();
+    const file = path.join(root, "capture_loss.log");
+    fs.writeFileSync(file, `${"x".repeat(1_000_001)}\n`);
+    await expect(readRecentLogRecords(file, "json", 0)).rejects.toThrow("exceeds 1000000 bytes");
+  });
+
+  it("reads a multi-block UTF-8 record across a block boundary and honors the cutoff", async () => {
+    const root = fixture();
+    const file = path.join(root, "capture_loss.log");
+    const now = Date.now() / 1000;
+    const older = JSON.stringify({ ts: now - 3600, uid: "older.example.com" });
+    const afterCharacter = `${"y".repeat(65532)}"}\n`;
+    expect(Buffer.byteLength(afterCharacter)).toBe(65535);
+    const recent = `{"ts":${now},"uid":"recent.example.com","payload":"${"x".repeat(1024)}é${"y".repeat(65532)}"}\n`;
+    expect(Buffer.byteLength(recent)).toBeGreaterThan(64 * 1024);
+    expect(Buffer.byteLength(recent.slice(recent.indexOf("é") + 1))).toBe(65535);
+    fs.writeFileSync(file, `${older}\n${recent}`);
+
+    const records = await readRecentLogRecords(file, "json", now - 3599);
+    expect(records.map((record) => record.uid)).toEqual(["recent.example.com"]);
+    expect(records[0].payload).toContain("é");
+  });
+
+  it("measures the trailing partial line instead of the first line in the block", async () => {
+    const root = fixture();
+    const file = path.join(root, "capture_loss.log");
+    const now = Date.now() / 1000;
+    const oldPrefix = `#${"a".repeat(19998)}\n#${"b".repeat(38574)}\n`;
+    expect(Buffer.byteLength(oldPrefix)).toBe(58576);
+    const base = JSON.stringify({ ts: now, uid: "recent.example.com", payload: "" });
+    const payload = "x".repeat(990_000 - Buffer.byteLength(base) - 1);
+    const recent = JSON.stringify({ ts: now, uid: "recent.example.com", payload }) + "\n";
+    expect(Buffer.byteLength(recent)).toBe(990_000);
+    fs.writeFileSync(file, oldPrefix + recent);
+
+    const records = await readRecentLogRecords(file, "json", now - 60);
+    expect(records.map((record) => record.uid)).toEqual(["recent.example.com"]);
+  });
+
+  it("caps the total bytes scanned from a log tail", async () => {
+    const root = fixture();
+    const file = path.join(root, "capture_loss.log");
+    fs.writeFileSync(file, ("//" + "x".repeat(1021) + "\n").repeat(17 * 1024));
+    await expect(readRecentLogRecords(file, "json", 0)).rejects.toThrow("Log tail exceeds 16777216 bytes");
+  });
+
   it("charges malformed and comment lines against the scan budget", async () => {
     const root = fixture();
     fs.writeFileSync(path.join(root, "conn.log"), "invalid\n// comment\n".repeat(10) + JSON.stringify({ ts: 1 }));
@@ -279,6 +326,33 @@ describe("streaming log bounds", () => {
       }
       vi.stubEnv(name, "7");
       expect(getConfig()[name === "ZEEK_MAX_SCAN" ? "maxScan" : "maxDateRangeDays"]).toBe(7);
+    });
+  });
+
+  describe("capture-loss warning threshold", () => {
+    it("defaults when unset or blank and accepts values from 0 through 100", () => {
+      const previous = process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT;
+      try {
+        delete process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT;
+        expect(getConfig().captureLossWarnPercent).toBe(5);
+      } finally {
+        if (previous !== undefined) process.env.ZEEK_CAPTURE_LOSS_WARN_PERCENT = previous;
+      }
+
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", "");
+      expect(getConfig().captureLossWarnPercent).toBe(5);
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", "  ");
+      expect(getConfig().captureLossWarnPercent).toBe(5);
+
+      for (const value of ["0", "0.4", "5", "100"]) {
+        vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", value);
+        expect(getConfig().captureLossWarnPercent).toBe(Number(value));
+      }
+    });
+
+    it.each(["-0.1", "100.1", "NaN", "Infinity", "invalid"])("rejects %s", (value) => {
+      vi.stubEnv("ZEEK_CAPTURE_LOSS_WARN_PERCENT", value);
+      expect(() => getConfig()).toThrow("ZEEK_CAPTURE_LOSS_WARN_PERCENT");
     });
   });
 

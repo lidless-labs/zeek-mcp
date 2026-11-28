@@ -270,7 +270,9 @@ export type LogType =
   | "dhcp"
   | "ntp"
   | "ocsp"
-  | "websocket";
+  | "websocket"
+  | "capture_loss"
+  | "stats";
 
 export interface LogFieldDef {
   name: string;
@@ -430,5 +432,22 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
     { name: "uid", type: "string", description: "Connection UID" },
     { name: "id.orig_h", type: "addr", description: "Source IP" },
     { name: "id.resp_h", type: "addr", description: "Destination IP" },
+  ],
+  capture_loss: [
+    { name: "ts", type: "time", description: "Interval timestamp" },
+    { name: "ts_delta", type: "interval", description: "Interval duration in seconds" },
+    { name: "peer", type: "string", description: "Peer reporting capture loss" },
+    { name: "gaps", type: "count", description: "Number of sequence gaps" },
+    { name: "acks", type: "count", description: "Number of acknowledgements" },
+    { name: "percent_lost", type: "double", description: "Percentage of packets lost in the interval" },
+  ],
+  stats: [
+    { name: "ts", type: "time", description: "Timestamp of this stats interval" },
+    { name: "peer", type: "string", description: "Peer reporting these interval statistics" },
+    { name: "pkts_proc", type: "count", description: "Packets processed during this stats interval" },
+    { name: "bytes_recv", type: "count", description: "Bytes received during this stats interval" },
+    { name: "pkts_dropped", type: "count", description: "Packets dropped during this stats interval" },
+    { name: "pkts_link", type: "count", description: "Packets observed at the link layer during this stats interval" },
+    { name: "mem", type: "count", description: "Amount of memory currently in use (in MB)" },
   ],
 };
