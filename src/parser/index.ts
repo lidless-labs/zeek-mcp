@@ -68,44 +68,60 @@ export async function readRecentLogRecords(
   const stat = await fs.promises.stat(logPath);
   if (!stat.size) return [];
 
-  let header: TsvHeader | null = null;
-  if (format === "tsv") {
-    const prefix = Buffer.alloc(Math.min(stat.size, 64 * 1024));
-    const fd = await fs.promises.open(logPath, "r");
-    try {
-      await fd.read(prefix, 0, prefix.length, 0);
-    } finally {
-      await fd.close();
-    }
-    const lines = prefix.toString("utf8").split("\n");
-    const directives: string[] = [];
-    for (const line of lines) {
-      if (!line.startsWith("#")) break;
-      directives.push(line);
-    }
-    header = parseTsvHeader(directives);
-    if (!header) return [];
-  }
-
   const fd = await fs.promises.open(logPath, "r");
-  const records: ZeekRecord[] = [];
-  const blockSize = 64 * 1024;
-  const maxPartialLineBytes = 1024 * 1024;
-  let position = stat.size;
-  let partial = Buffer.alloc(0);
-  let reachedOlderRecord = false;
   try {
+    let header: TsvHeader | null = null;
+    let bytesScanned = 0;
+    if (format === "tsv") {
+      const prefix = Buffer.alloc(Math.min(stat.size, 64 * 1024));
+      const { bytesRead } = await fd.read(prefix, 0, prefix.length, 0);
+      bytesScanned += bytesRead;
+      const lines = prefix.toString("utf8", 0, bytesRead).split("\n");
+      const directives: string[] = [];
+      for (const line of lines) {
+        if (!line.startsWith("#")) break;
+        directives.push(line);
+      }
+      header = parseTsvHeader(directives);
+      if (!header) return [];
+    }
+
+    const records: ZeekRecord[] = [];
+    const blockSize = 64 * 1024;
+    const maxBytesScanned = 16 * 1024 * 1024;
+    const maxPartialLineBytes = 1_000_000;
+    let position = stat.size;
+    let partial = Buffer.alloc(0);
+    let reachedOlderRecord = false;
     while (position > 0 && !reachedOlderRecord) {
-      const length = Math.min(blockSize, position);
-      position -= length;
+      const remainingBudget = maxBytesScanned - bytesScanned;
+      if (remainingBudget <= 0) break;
+      const length = Math.min(blockSize, position, remainingBudget);
+      const blockStart = position - length;
       const block = Buffer.alloc(length);
-      await fd.read(block, 0, length, position);
-      const firstNewline = block.indexOf(0x0a);
-      const firstLineLength = firstNewline < 0 ? partial.length + block.length : partial.length + firstNewline;
-      if (firstLineLength > maxPartialLineBytes) {
+      let bytesReadTotal = 0;
+      while (bytesReadTotal < length) {
+        const result = await fd.read(
+          block,
+          bytesReadTotal,
+          length - bytesReadTotal,
+          blockStart + bytesReadTotal,
+        );
+        if (result.bytesRead === 0) {
+          throw new Error("Log file changed while reading recent records.");
+        }
+        bytesReadTotal += result.bytesRead;
+      }
+      bytesScanned += bytesReadTotal;
+      position = blockStart;
+      const completeBlock = block.subarray(0, bytesReadTotal);
+      const lastNewline = completeBlock.lastIndexOf(0x0a);
+      const joinedLineBytes = completeBlock.length - lastNewline - 1 + partial.length;
+      if (joinedLineBytes > maxPartialLineBytes) {
         throw new Error(`Log record exceeds ${maxPartialLineBytes} bytes while reading recent records.`);
       }
-      const data = Buffer.concat([block, partial]);
+
+      const data = Buffer.concat([completeBlock, partial]);
       let lineEnd = data.length;
       let newline = data.lastIndexOf(0x0a);
       while (newline >= 0) {
@@ -116,6 +132,7 @@ export async function readRecentLogRecords(
         lineEnd = newline;
         newline = data.lastIndexOf(0x0a, newline - 1);
         if (!record) continue;
+        if (!Number.isFinite(record.ts)) continue;
         if (record.ts < sinceTs) {
           if (includeLastBeforeSince) records.push(record);
           reachedOlderRecord = true;
@@ -136,10 +153,13 @@ export async function readRecentLogRecords(
         : header ? parseTsvRecord(line, header) : null;
       if (record && (record.ts >= sinceTs || includeLastBeforeSince)) records.push(record);
     }
+    if (position > 0 && !reachedOlderRecord && bytesScanned >= maxBytesScanned) {
+      throw new Error(`Log tail exceeds ${maxBytesScanned} bytes while reading recent records.`);
+    }
+    return records.reverse();
   } finally {
     await fd.close();
   }
-  return records.reverse();
 }
 
 export function resolveLogPath(

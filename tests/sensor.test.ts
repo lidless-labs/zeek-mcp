@@ -10,14 +10,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 const TEST_DATA_DIR = path.join(process.cwd(), "test-data");
 
 describe("Sensor status", () => {
-  async function readStatus(logDir: string, logFormat: "json" | "tsv" = "json") {
+  async function readStatus(logDir: string, logFormat: "json" | "tsv" = "json", captureLossWarnPercent = 5) {
     let handler: (() => Promise<unknown>) | undefined;
     const server = {
       tool: (_name: string, _description: string, _schema: object, callback: () => Promise<unknown>) => {
         handler = callback;
       },
     } as unknown as McpServer;
-    registerSensorTools(server, { logDir, logArchive: logDir, logFormat, maxResults: 1000, captureLossWarnPercent: 5 });
+    registerSensorTools(server, { logDir, logArchive: logDir, logFormat, maxResults: 1000, captureLossWarnPercent });
     return JSON.parse((await handler!() as { content: Array<{ text: string }> }).content[0].text);
   }
 
@@ -40,10 +40,12 @@ describe("Sensor status", () => {
       JSON.stringify({ ts: now - 60, peer: "a.example.com", percent_lost: 0.4 }),
       JSON.stringify({ ts: now, peer: "b.example.com", percent_lost: 1 }),
     ].join("\n") + "\n");
-    fs.writeFileSync(path.join(logDir, "stats.log"), JSON.stringify({
+    fs.writeFileSync(path.join(logDir, "stats.log"), [JSON.stringify({
+      ts: now, peer: "sensor.example.com", pkts_proc: 10, bytes_recv: 640, pkts_dropped: 1,
+    }), JSON.stringify({
       ts: now, peer: "sensor.example.com", pkts_proc: 900, bytes_recv: 64000,
       pkts_dropped: 108, pkts_link: 1008, mem: 4096, ignored: "not a documented counter",
-    }) + "\n");
+    })].join("\n") + "\n");
 
     const status = await readStatus(logDir);
     expect(status.captureLoss.peers).toEqual([
@@ -70,6 +72,32 @@ describe("Sensor status", () => {
     expect(status.captureLoss.peers.map((peer: { latestPercentLost: number }) => peer.latestPercentLost)).toEqual([1, 12]);
     expect(status.health.captureLossHigh).toBe(true);
     expect(status.health.zeekActive).toBe(false);
+  }));
+
+  it("uses a non-default warning threshold and treats exact equality as healthy", withSensorLogs(async (logDir) => {
+    const now = Date.now() / 1000;
+    fs.writeFileSync(path.join(logDir, "capture_loss.log"), JSON.stringify({
+      ts: now, peer: "sensor.example.com", percent_lost: 0.4,
+    }) + "\n");
+
+    const equal = await readStatus(logDir, "json", 0.4);
+    const exceeded = await readStatus(logDir, "json", 0.39);
+    expect(equal.health.captureLossHigh).toBe(false);
+    expect(exceeded.health.captureLossHigh).toBe(true);
+  }));
+
+  it("ignores null, empty, and boolean loss values", withSensorLogs(async (logDir) => {
+    const now = Date.now() / 1000;
+    fs.writeFileSync(path.join(logDir, "capture_loss.log"), [
+      JSON.stringify({ ts: now - 3, peer: "sensor.example.com", percent_lost: "12" }),
+      JSON.stringify({ ts: now - 2, peer: "sensor.example.com", percent_lost: null }),
+      JSON.stringify({ ts: now - 1, peer: "sensor.example.com", percent_lost: true }),
+      JSON.stringify({ ts: now, peer: "sensor.example.com", percent_lost: "" }),
+    ].join("\n") + "\n");
+
+    const status = await readStatus(logDir);
+    expect(status.captureLoss.peers[0].latestPercentLost).toBe(12);
+    expect(status.health.captureLossHigh).toBe(true);
   }));
 
   it("keeps healthy recent capture loss below the warning threshold", withSensorLogs(async (logDir) => {
@@ -116,9 +144,13 @@ describe("Sensor status", () => {
     fs.writeFileSync(path.join(logDir, "capture_loss.log"), JSON.stringify({
       ts: lastTs, peer: "sensor.example.com", percent_lost: 2,
     }) + "\n");
+    fs.writeFileSync(path.join(logDir, "stats.log"), JSON.stringify({
+      ts: lastTs, peer: "sensor.example.com", pkts_proc: 900,
+    }) + "\n");
 
     const status = await readStatus(logDir);
     expect(status.captureLoss).toMatchObject({ status: "stale", lastTs });
+    expect(status.packetStats).toMatchObject({ status: "stale", lastTs });
     expect(status.health.captureLossHigh).toBe(false);
   }));
 
@@ -146,6 +178,13 @@ describe("Sensor status", () => {
     const stats = await readRecentLogRecords(path.join(logDir, "stats.log"), "tsv", sinceTs);
     expect(capture[0]).toMatchObject({ peer: "sensor.example.com", percent_lost: 0.4 });
     expect(stats[0]).toMatchObject({ pkts_proc: 900, bytes_recv: 64000, pkts_dropped: 108, pkts_link: 1008, mem: 4096 });
+
+    const status = await readStatus(logDir, "tsv");
+    expect(status.captureLoss.status).toBe("available");
+    expect(status.packetStats.latest[0]).toEqual({
+      ts: now, peer: "sensor.example.com", pkts_proc: 900, bytes_recv: 64000,
+      pkts_dropped: 108, pkts_link: 1008, mem: 4096,
+    });
   }));
 
   it("should list available log files in test-data directory", () => {

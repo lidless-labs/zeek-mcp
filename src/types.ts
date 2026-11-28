@@ -448,6 +448,6 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
     { name: "bytes_recv", type: "count", description: "Bytes received during this stats interval" },
     { name: "pkts_dropped", type: "count", description: "Packets dropped during this stats interval" },
     { name: "pkts_link", type: "count", description: "Packets observed at the link layer during this stats interval" },
-    { name: "mem", type: "count", description: "Memory usage in bytes during this stats interval" },
+    { name: "mem", type: "count", description: "Amount of memory currently in use (in MB)" },
   ],
 };

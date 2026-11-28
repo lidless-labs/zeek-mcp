@@ -88,7 +88,7 @@ async function getCaptureLoss(config: ZeekConfig): Promise<
     return { status: "unavailable", hint, error: errorMessage(error), warnPercent };
   }
 
-  const recentRecords = records.filter((record) => record.ts >= sinceTs);
+  const recentRecords = records.filter((record) => Number.isFinite(record.ts) && record.ts >= sinceTs);
   if (recentRecords.length === 0) {
     const lastRecord = records.at(-1);
     return {
@@ -119,6 +119,7 @@ async function getCaptureLoss(config: ZeekConfig): Promise<
 
 async function getPacketStats(config: ZeekConfig): Promise<
   | { status: "unavailable"; hint: string; error: string }
+  | { status: "stale"; hint: string; lastTs: number | null }
   | { status: "available"; windowMinutes: number; latest: ZeekRecord[] }
 > {
   const filePath = path.join(config.logDir, "stats.log");
@@ -126,15 +127,22 @@ async function getPacketStats(config: ZeekConfig): Promise<
   const sinceTs = Date.now() / 1000 - 60 * 60;
   let records: ZeekRecord[];
   try {
-    records = await readRecentLogRecords(filePath, config.logFormat, sinceTs);
+    records = await readRecentLogRecords(filePath, config.logFormat, sinceTs, true);
   } catch (error) {
     return { status: "unavailable", hint, error: errorMessage(error) };
   }
+  const recentRecords = records.filter((record) => Number.isFinite(record.ts) && record.ts >= sinceTs);
+  if (recentRecords.length === 0) {
+    return {
+      status: "stale",
+      hint: "No packet-stat records were written in the last hour.",
+      lastTs: records.at(-1)?.ts ?? null,
+    };
+  }
   const latestByPeer = new Map<string, ZeekRecord>();
-  for (const record of records) {
-    if (!Number.isFinite(record.ts) || record.ts < sinceTs) continue;
+  for (const record of recentRecords) {
     const peer = String(record.peer ?? "unknown");
-    if (!latestByPeer.has(peer) || record.ts > latestByPeer.get(peer)!.ts) {
+    if (!latestByPeer.has(peer) || record.ts >= latestByPeer.get(peer)!.ts) {
       const projected: ZeekRecord = { ts: record.ts, peer };
       for (const field of ["pkts_proc", "bytes_recv", "pkts_dropped", "pkts_link", "mem"]) {
         if (record[field] !== undefined) projected[field] = record[field];
@@ -146,7 +154,9 @@ async function getPacketStats(config: ZeekConfig): Promise<
 }
 
 function numeric(value: unknown): number | undefined {
-  const number = typeof value === "number" ? value : Number(value);
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  const number = Number(value);
   return Number.isFinite(number) ? number : undefined;
 }
 
