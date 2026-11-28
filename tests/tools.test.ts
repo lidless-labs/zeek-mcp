@@ -1,3 +1,4 @@
+// content-guard: allow infrastructure/private-ipv4 file
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as path from "node:path";
 import type { ZeekConfig } from "../src/config.js";

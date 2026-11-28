@@ -1,3 +1,4 @@
+// content-guard: allow infrastructure/private-ipv4 file
 import { describe, it, expect } from "vitest";
 import * as path from "node:path";
 import { readLogFile } from "../src/parser/index.js";

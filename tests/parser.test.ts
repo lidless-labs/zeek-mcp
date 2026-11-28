@@ -1,3 +1,4 @@
+// content-guard: allow infrastructure/private-ipv4 file
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { parseJsonLine, parseJsonLines } from "../src/parser/json.js";
 import {
