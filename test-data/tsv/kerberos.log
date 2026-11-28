@@ -1,0 +1,10 @@
+#separator \x09
+#set_separator ,
+#empty_field (empty)
+#unset_field -
+#path kerberos
+#open 2025-01-01-00-00-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	service	client	request_type	success	cipher	forwardable	renewable
+#types	time	string	addr	port	addr	port	string	string	string	bool	string	bool	bool
+1735689600	Ckerberos1	192.0.2.10	53000	192.0.2.20	88	krbtgt/EXAMPLE.COM	alice@EXAMPLE.COM	AS	T	aes256-cts-hmac-sha1-96	T	T
+1735689600	Ckerberos2	192.0.2.10	53000	192.0.2.20	88	krbtgt/EXAMPLE.COM	bob@EXAMPLE.COM	AS	T	aes256-cts-hmac-sha1-96	T	T

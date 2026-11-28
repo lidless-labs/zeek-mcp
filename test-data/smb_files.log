@@ -1,0 +1,2 @@
+{"ts":1735689600,"uid":"Csmb1","id.orig_h":"192.0.2.10","id.orig_p":53002,"id.resp_h":"192.0.2.20","id.resp_p":445,"action":"SMB::FILE_OPEN","path":"\\\\files.example.com\\shared","name":"report.txt","size":128,"fuid":"Fexample1"}
+{"ts":1735689600,"uid":"Csmb2","id.orig_h":"192.0.2.10","id.orig_p":53002,"id.resp_h":"192.0.2.20","id.resp_p":445,"action":"SMB::FILE_OPEN","path":"\\\\files.example.com\\private","name":"secret.txt","size":128,"fuid":"Fexample2"}

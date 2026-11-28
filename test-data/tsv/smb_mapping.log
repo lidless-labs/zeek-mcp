@@ -1,0 +1,9 @@
+#separator \x09
+#set_separator ,
+#empty_field (empty)
+#unset_field -
+#path smb_mapping
+#open 2025-01-01-00-00-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	path	service	share_type	native_file_system
+#types	time	string	addr	port	addr	port	string	string	string	string
+1735689600	Csmb1	192.0.2.10	53002	192.0.2.20	445	\\files.example.com\shared	disk	STYPE_DISKTREE	NTFS

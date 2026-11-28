@@ -254,6 +254,13 @@ export interface SoftwareRecord extends ZeekRecord {
   unparsed_version?: string;
 }
 
+export interface KerberosRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; client?: string; service?: string; request_type?: string; success?: boolean; error_code?: number; error_msg?: string; from?: number; till?: number; cipher?: string; forwardable?: boolean; renewable?: boolean }
+export interface NtlmRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; username?: string; hostname?: string; domainname?: string; server_nb_computer_name?: string; server_dns_computer_name?: string; server_tree_name?: string; success?: boolean }
+export interface SmbMappingRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; path?: string; service?: string; share_type?: string; native_file_system?: string }
+export interface SmbFilesRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; action?: string; path?: string; name?: string; size?: number; prev_name?: string; times?: Record<string, number>; fuid?: string }
+export interface RdpRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; cookie?: string; result?: string; security_protocol?: string; client_channels?: string[]; keyboard_layout?: string; client_build?: string; client_name?: string; client_dig_product_id?: string; desktop_width?: number; desktop_height?: number; requested_color_depth?: string; cert_type?: string; cert_count?: number; cert_permanent?: boolean; encryption_level?: string; encryption_method?: string; ssl?: boolean }
+export interface DceRpcRecord extends ZeekRecord { "id.orig_h": string; "id.orig_p": number; "id.resp_h": string; "id.resp_p": number; endpoint?: string; operation?: string; named_pipe?: string; rtt?: number }
+
 export type LogType =
   | "conn"
   | "dns"
@@ -272,7 +279,13 @@ export type LogType =
   | "ocsp"
   | "websocket"
   | "capture_loss"
-  | "stats";
+  | "stats"
+  | "kerberos"
+  | "ntlm"
+  | "smb_mapping"
+  | "smb_files"
+  | "rdp"
+  | "dce_rpc";
 
 export interface LogFieldDef {
   name: string;
@@ -450,4 +463,15 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
     { name: "pkts_link", type: "count", description: "Packets observed at the link layer during this stats interval" },
     { name: "mem", type: "count", description: "Amount of memory currently in use (in MB)" },
   ],
+  kerberos: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "request_type:string", "client:string", "service:string", "success:bool", "error_msg:string", "from:time", "till:time", "cipher:string", "forwardable:bool", "renewable:bool"].map(fieldDef),
+  ntlm: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "username:string", "hostname:string", "domainname:string", "server_nb_computer_name:string", "server_dns_computer_name:string", "server_tree_name:string", "success:bool"].map(fieldDef),
+  smb_mapping: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "path:string", "service:string", "share_type:string", "native_file_system:string"].map(fieldDef),
+  smb_files: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "fuid:string", "action:enum", "path:string", "name:string", "size:count", "prev_name:string", "times.modified:time", "times.accessed:time", "times.created:time", "times.changed:time"].map(fieldDef),
+  rdp: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "cookie:string", "result:string", "security_protocol:string", "client_channels:vector", "keyboard_layout:string", "client_build:string", "client_name:string", "client_dig_product_id:string", "desktop_width:count", "desktop_height:count", "requested_color_depth:string", "cert_type:string", "cert_count:count", "cert_permanent:bool", "encryption_level:string", "encryption_method:string", "ssl:bool"].map(fieldDef),
+  dce_rpc: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "rtt:interval", "named_pipe:string", "endpoint:string", "operation:string"].map(fieldDef),
 };
+
+function fieldDef(field: string): LogFieldDef {
+  const [name, type] = field.split(":");
+  return { name, type, description: name.replace(/[._]/g, " ") };
+}

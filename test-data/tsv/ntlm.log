@@ -1,0 +1,10 @@
+#separator \x09
+#set_separator ,
+#empty_field (empty)
+#unset_field -
+#path ntlm
+#open 2025-01-01-00-00-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	username	hostname	domainname	success
+#types	time	string	addr	port	addr	port	string	string	string	bool
+1735689600	Cntlm1	192.0.2.10	53001	192.0.2.20	445	alice	WS01	EXAMPLE	T
+1735689660	Cntlm2	192.0.2.11	53002	192.0.2.20	445	bob	WS02	EXAMPLE	F
