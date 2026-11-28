@@ -13,7 +13,7 @@ export function registerInvestigationTools(
   registerReadOnlyTool(
     server,
     "zeek_investigate_host",
-    "Comprehensive investigation of all activity for a specific host across all Zeek log types - connections, DNS, HTTP, SSL, files, notices, SSH, and software.",
+    "Comprehensive host investigation across connections, DNS, HTTP, SSL, files, notices, SSH, software, Kerberos, NTLM, SMB mappings and files, RDP, and DCE-RPC logs.",
     {
       ip: z.string().describe("IP address to investigate"),
       timeFrom: z.string().optional().describe("Start time (ISO 8601)"),
@@ -134,18 +134,18 @@ export function registerInvestigationTools(
               .filter((v) => v !== undefined)
               .join("."),
           })),
-          kerberos: kerberosRecords,
-          ntlm: ntlmRecords,
-          smb_mapping: smbMappingRecords,
-          smb_files: smbFilesRecords,
-          rdp: rdpRecords,
-          dce_rpc: dceRpcRecords,
+          kerberos: sampleRecords(kerberosRecords),
+          ntlm: sampleRecords(ntlmRecords),
+          smb_mapping: sampleRecords(smbMappingRecords),
+          smb_files: sampleRecords(smbFilesRecords),
+          rdp: sampleRecords(rdpRecords),
+          dce_rpc: sampleRecords(dceRpcRecords),
         };
 
         return {
           content: [{
             type: "text" as const,
-          text: JSON.stringify({ ...investigation, ...queryMetadata(connSrc, connDst, dnsRecords, httpRecords, sslRecords, sshRecords, noticeRecords, softwareRecords, kerberosRecords, ntlmRecords, smbMappingRecords, smbFilesRecords, rdpRecords, dceRpcRecords) }, null, 2),
+            text: JSON.stringify({ ...investigation, ...queryMetadata(connSrc, connDst, dnsRecords, httpRecords, sslRecords, sshRecords, noticeRecords, softwareRecords, kerberosRecords, ntlmRecords, smbMappingRecords, smbFilesRecords, rdpRecords, dceRpcRecords) }, null, 2),
           }],
         };
       } catch (error) {
@@ -237,4 +237,8 @@ async function safeQuery(
   } catch {
     return [];
   }
+}
+
+function sampleRecords(records: Record<string, unknown>[]) {
+  return { count: records.length, records: records.slice(0, 20) };
 }

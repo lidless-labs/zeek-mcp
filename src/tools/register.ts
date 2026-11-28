@@ -21,6 +21,7 @@ import { registerJa3Tools } from "./ja3.js";
 import { registerBaselineTools } from "./baseline.js";
 import { registerAuthTools } from "./auth.js";
 import { registerSmbTools } from "./smb.js";
+import { registerDceRpcTools } from "./dce-rpc.js";
 
 export function registerTools(server: McpServer, config: ZeekConfig): void {
   registerConnectionTools(server, config);
@@ -32,6 +33,7 @@ export function registerTools(server: McpServer, config: ZeekConfig): void {
   registerSshTools(server, config);
   registerAuthTools(server, config);
   registerSmbTools(server, config);
+  registerDceRpcTools(server, config);
   registerInvestigationTools(server, config);
   registerSoftwareTools(server, config);
   registerDhcpTools(server, config);

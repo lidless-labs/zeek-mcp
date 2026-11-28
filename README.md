@@ -392,7 +392,7 @@ Archive dates and rotated filename clocks are interpreted in the server's local 
 
 ## Features
 
-- **39 tools** for querying and analyzing Zeek + Suricata logs
+- **44 tools** for querying and analyzing Zeek + Suricata logs
 - **2 resources** for log type metadata and sensor stats
 - **4 prompts** for guided investigation workflows
 - **Dual format support** - JSON and TSV (Zeek's native tab-separated format)
@@ -435,7 +435,7 @@ TheHive and MISP creation writes alerts, cases, and events using your credential
 npm test
 ```
 
-110 tests covering parsers (JSON + TSV), query engine, CIDR/wildcard filters, analytics (entropy, beaconing, anomaly detection), Suricata eve.json parsing, DHCP log parsing, and sensor status.
+302 tests covering parsers (JSON + TSV), query engine, CIDR/wildcard filters, analytics (entropy, beaconing, anomaly detection), Suricata eve.json parsing, DHCP log parsing, protocol logs, and sensor status.
 
 ### Generate Test Data
 
@@ -459,7 +459,7 @@ zeek-mcp/
   src/
     index.ts                 # MCP server entry point + tool registration
     config.ts                # Environment config + validation
-    types.ts                 # Zeek log type definitions (16 log types)
+    types.ts                 # Zeek log type definitions (22 log types)
     resources.ts             # MCP resources
     prompts.ts               # MCP prompts (4 workflows)
     parser/
@@ -478,6 +478,10 @@ zeek-mcp/
       files.ts               # File analysis tools
       notices.ts             # Security notice tools
       ssh.ts                 # SSH analysis tools
+      auth.ts                # Kerberos, NTLM, and RDP query tools
+      smb.ts                 # SMB mapping and file query tool
+      dce-rpc.ts              # DCE-RPC query tool
+      protocol-query.ts       # Shared protocol query registration + field schemas
       investigation.ts       # Cross-log investigation tools
       software.ts            # Software/asset discovery
       dhcp.ts                # DHCP log tools + asset mapping

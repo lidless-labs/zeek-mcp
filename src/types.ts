@@ -454,5 +454,5 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
 
 function fieldDef(field: string): LogFieldDef {
   const [name, type] = field.split(":");
-  return { name, type, description: name.replaceAll("_", " ") };
+  return { name, type, description: name.replace(/[._]/g, " ") };
 }

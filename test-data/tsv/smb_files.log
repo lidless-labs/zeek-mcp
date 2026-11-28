@@ -7,3 +7,4 @@
 #fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	action	path	name	size	fuid
 #types	time	string	addr	port	addr	port	string	string	string	count	string
 1735689600	Csmb1	192.0.2.10	53002	192.0.2.20	445	SMB::FILE_OPEN	\\files.example.com\shared	report.txt	128	Fexample1
+1735689600	Csmb2	192.0.2.10	53002	192.0.2.20	445	SMB::FILE_OPEN	\\files.example.com\private	secret.txt	128	Fexample2
