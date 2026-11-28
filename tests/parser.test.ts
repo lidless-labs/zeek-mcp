@@ -364,6 +364,56 @@ describe("streaming log bounds", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  describe("dated archive selection", () => {
+    const day = (offset: number) => {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() + offset);
+      return date.toISOString().slice(0, 10);
+    };
+    const addArchive = (root: string, date: string, uid: string, ip: string) => {
+      const dir = path.join(root, date);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "conn.log"), JSON.stringify({
+        ts: new Date(`${date}T12:00:00`).getTime() / 1000,
+        uid,
+        "id.orig_h": ip,
+      }));
+    };
+    const config = (root: string) => ({ logDir: root, logArchive: root, logFormat: "json" as const, maxResults: 100, maxDateRangeDays: 7 });
+
+    it("scans every archive from the oldest date through an upper bound, in order", async () => {
+      const root = fixture();
+      const dates = [-2, -1, 0, 1, 2].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `upper-${i}`, "192.0.2.10"));
+      const records = await queryLog(config(root), "conn", undefined, `${dates[4]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(dates.map((_, i) => `upper-${i}`));
+    });
+
+    it("keeps lower-bound-only archive selection through today", async () => {
+      const root = fixture();
+      const dates = [-2, -1, 0].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `lower-${i}`, "198.51.100.10"));
+      const records = await queryLog(config(root), "conn", `${dates[0]}T00:00:00`);
+      expect(records.map((record) => record.uid)).toEqual(dates.map((_, i) => `lower-${i}`));
+    });
+
+    it("keeps both-bound selection limited to the requested dates", async () => {
+      const root = fixture();
+      const dates = [-3, -2, -1, 0].map(day);
+      dates.forEach((date, i) => addArchive(root, date, `bounded-${i}`, "203.0.113.10"));
+      const records = await queryLog(config(root), "conn", `${dates[1]}T00:00:00`, `${dates[3]}T23:59:59`);
+      expect(records.map((record) => record.uid)).toEqual(["bounded-1", "bounded-2", "bounded-3"]);
+    });
+
+    it("does not include archives newer than an upper bound before the oldest archive", async () => {
+      const root = fixture();
+      addArchive(root, day(2), "too-new", "192.0.2.20");
+      const records = await queryLog(config(root), "conn", undefined, `${day(0)}T23:59:59`);
+      expect(records).toEqual([]);
+    });
+  });
+
   it("retains later rotations containing connections that started in the window", async () => {
     const root = fixture();
     const archive = path.join(root, "2024-02-01");

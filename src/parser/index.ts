@@ -224,7 +224,7 @@ export async function scanLogs(
   visit: (record: ZeekRecord) => void,
   newestFirst = false,
 ): Promise<{ truncated: boolean }> {
-  const dates = getDateRange(timeFrom, timeTo, config.maxDateRangeDays ?? DEFAULT_MAX_DATE_RANGE_DAYS);
+  const dates = getDateRange(timeFrom, timeTo, config.maxDateRangeDays ?? DEFAULT_MAX_DATE_RANGE_DAYS, config.logArchive);
   const fromTs = timeFrom ? new Date(timeFrom).getTime() / 1000 : -Infinity;
   const toTs = timeTo ? new Date(timeTo).getTime() / 1000 : Infinity;
   const maxScan = config.maxScan ?? DEFAULT_MAX_SCAN;
@@ -301,10 +301,24 @@ function rotationInterval(file: string, date: string): { start: number; end: num
   return { start: start.getTime() / 1000, end: end.getTime() / 1000 };
 }
 
-function getDateRange(timeFrom?: string, timeTo?: string, maxDays = DEFAULT_MAX_DATE_RANGE_DAYS): string[] {
+function getDateRange(timeFrom?: string, timeTo?: string, maxDays = DEFAULT_MAX_DATE_RANGE_DAYS, logArchive?: string): string[] {
   if (!timeFrom && !timeTo) return [];
-  const start = new Date(timeFrom ?? timeTo!);
   const end = timeTo ? new Date(timeTo) : new Date();
+  let start = new Date(timeFrom ?? timeTo!);
+  if (!timeFrom && logArchive) {
+    // An upper bound alone still needs every archived day that could contain
+    // matching records. Start at the oldest archive no later than the bound.
+    try {
+      const archivedDates = fs.readdirSync(logArchive, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(entry.name))
+        .map((entry) => entry.name)
+        .filter((date) => new Date(`${date}T00:00:00`).getTime() <= end.getTime())
+        .sort();
+      if (archivedDates.length > 0) start = new Date(`${archivedDates[0]}T00:00:00`);
+    } catch {
+      // A missing or unreadable archive directory has no discoverable start.
+    }
+  }
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
     throw new Error("Invalid time range: use ISO 8601 timestamps.");
   }
