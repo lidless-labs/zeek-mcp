@@ -402,23 +402,45 @@ describe("streaming log bounds", () => {
       const root = fixture();
       addArchive(root, "2024-02-31", "impossible", "192.0.2.31");
       addArchive(root, "2024-03-01", "valid", "192.0.2.32");
+      const stat = vi.spyOn(fs, "statSync");
       const records = await queryLog(config(root), "conn", undefined, "2024-03-02T23:59:59");
       expect(records.map((record) => record.uid)).toEqual(["valid"]);
+      expect(stat.mock.calls.some(([candidate]) => candidate === path.join(root, "2024-02-31"))).toBe(false);
     });
 
-    it("discovers dated archive directories through symlinks", async () => {
+    it("includes in-root dated symlinks and skips symlinks outside the archive root", async () => {
       const root = fixture();
-      const date = day(-1);
-      const target = path.join(root, "archive-target");
-      fs.mkdirSync(target);
-      fs.writeFileSync(path.join(target, "conn.log"), JSON.stringify({
-        ts: new Date(`${date}T12:00:00`).getTime() / 1000,
-        uid: "symlinked",
+      const externalRoot = fixture();
+      const insideDate = day(-2);
+      const outsideDate = day(-1);
+      const insideTarget = path.join(root, "archive-target");
+      const outsideTarget = path.join(externalRoot, "archive-target");
+      fs.mkdirSync(insideTarget);
+      fs.mkdirSync(outsideTarget);
+      fs.writeFileSync(path.join(insideTarget, "conn.log"), JSON.stringify({
+        ts: new Date(`${insideDate}T12:00:00`).getTime() / 1000,
+        uid: "inside-symlink",
         "id.orig_h": "203.0.113.20",
       }));
-      fs.symlinkSync(target, path.join(root, date), "dir");
+      fs.writeFileSync(path.join(outsideTarget, "conn.log"), JSON.stringify({
+        ts: new Date(`${outsideDate}T12:00:00`).getTime() / 1000,
+        uid: "outside-symlink",
+        "id.orig_h": "192.0.2.21",
+      }));
+      fs.symlinkSync(insideTarget, path.join(root, insideDate), "dir");
+      fs.symlinkSync(outsideTarget, path.join(root, outsideDate), "dir");
       const records = await queryLog(config(root), "conn", undefined, `${day(0)}T23:59:59`);
-      expect(records.map((record) => record.uid)).toEqual(["symlinked"]);
+      expect(records.map((record) => record.uid)).toEqual(["inside-symlink"]);
+    });
+
+    it("does not step past an upper bound when a local calendar date is skipped", async () => {
+      vi.stubEnv("TZ", "Pacific/Apia");
+      const root = fixture();
+      addArchive(root, "2011-12-29", "apia-before-skip", "198.51.100.30");
+      addArchive(root, "2011-12-31", "apia-upper-bound", "198.51.100.31");
+      addArchive(root, "2012-01-01", "apia-after-bound", "198.51.100.32");
+      const records = await queryLog({ ...config(root), maxDateRangeDays: 3 }, "conn", undefined, "2011-12-31T23:59:59");
+      expect(records.map((record) => record.uid)).toEqual(["apia-before-skip", "apia-upper-bound"]);
     });
 
     it("keeps lower-bound-only archive selection through today", async () => {
