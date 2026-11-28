@@ -4,6 +4,6 @@
 #unset_field -
 #path dce_rpc
 #open 2025-01-01-00-00-00
-#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	endpoint	operation	uuid	ver	rcode
-#types	time	string	addr	port	addr	port	string	string	string	string	count
-1735689600	Cdce1	192.0.2.10	53004	192.0.2.20	135	epmapper	ept_map	12345678-1234-1234-1234-123456789abc	3.0	0
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	endpoint	operation
+#types	time	string	addr	port	addr	port	string	string
+1735689600	Cdce1	192.0.2.10	53004	192.0.2.20	135	epmapper	ept_map

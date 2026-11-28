@@ -28,7 +28,7 @@ export function registerSmbTools(server: McpServer, config: ZeekConfig): void {
       return { content: [{ type: "text" as const, text: `Error querying SMB: ${error instanceof Error ? error.message : String(error)}` }], isError: true };
     }
   });
-  registerQuery(server, config, "dce_rpc", "DCE-RPC", ["endpoint", "operation", "named_pipe", "uuid", "ver", "rcode"]);
+  registerQuery(server, config, "dce_rpc", "DCE-RPC", ["endpoint", "operation", "named_pipe", "rtt"]);
 }
 
 function registerQuery(server: McpServer, config: ZeekConfig, tool: string, label: string, fields: string[]): void {
