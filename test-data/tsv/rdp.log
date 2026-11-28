@@ -1,0 +1,9 @@
+#separator \x09
+#set_separator ,
+#empty_field (empty)
+#unset_field -
+#path rdp
+#open 2025-01-01-00-00-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	cookie	result	client_name	desktop_width	desktop_height
+#types	time	string	addr	port	addr	port	string	string	string	count	count
+1735689600	Crdp1	192.0.2.10	53003	192.0.2.30	3389	alice	success	WS01	1920	1080

@@ -38,6 +38,12 @@ export function registerInvestigationTools(
           sshRecords,
           noticeRecords,
           softwareRecords,
+          kerberosRecords,
+          ntlmRecords,
+          smbMappingRecords,
+          smbFilesRecords,
+          rdpRecords,
+          dceRpcRecords,
         ] = await Promise.all([
           executeQuery(config, {
             logType: "conn",
@@ -63,6 +69,12 @@ export function registerInvestigationTools(
           safeQuery(config, "software", [
             { field: "host", op: "eq" as const, value: params.ip },
           ], timeRange),
+          safeQuery(config, "kerberos", ipFilters("id.orig_h"), timeRange),
+          safeQuery(config, "ntlm", ipFilters("id.orig_h"), timeRange),
+          safeQuery(config, "smb_mapping", ipFilters("id.orig_h"), timeRange),
+          safeQuery(config, "smb_files", ipFilters("id.orig_h"), timeRange),
+          safeQuery(config, "rdp", ipFilters("id.orig_h"), timeRange),
+          safeQuery(config, "dce_rpc", ipFilters("id.orig_h"), timeRange),
         ]);
 
         const allConn = [...connSrc, ...connDst];
@@ -121,12 +133,18 @@ export function registerInvestigationTools(
               .filter((v) => v !== undefined)
               .join("."),
           })),
+          kerberos: kerberosRecords,
+          ntlm: ntlmRecords,
+          smb_mapping: smbMappingRecords,
+          smb_files: smbFilesRecords,
+          rdp: rdpRecords,
+          dce_rpc: dceRpcRecords,
         };
 
         return {
           content: [{
             type: "text" as const,
-            text: JSON.stringify({ ...investigation, ...queryMetadata(connSrc, connDst, dnsRecords, httpRecords, sslRecords, sshRecords, noticeRecords, softwareRecords) }, null, 2),
+          text: JSON.stringify({ ...investigation, ...queryMetadata(connSrc, connDst, dnsRecords, httpRecords, sslRecords, sshRecords, noticeRecords, softwareRecords, kerberosRecords, ntlmRecords, smbMappingRecords, smbFilesRecords, rdpRecords, dceRpcRecords) }, null, 2),
           }],
         };
       } catch (error) {
@@ -151,7 +169,7 @@ export function registerInvestigationTools(
           { field: "uid", op: "eq", value: params.uid },
         ];
 
-        const logTypes: LogType[] = ["conn", "dns", "http", "ssl", "files", "notice", "weird", "ssh", "smtp"];
+        const logTypes: LogType[] = ["conn", "dns", "http", "ssl", "files", "notice", "weird", "ssh", "smtp", "kerberos", "ntlm", "smb_mapping", "smb_files", "rdp", "dce_rpc"];
 
         const results = await Promise.all(
           logTypes.map(async (logType) => {

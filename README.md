@@ -178,7 +178,7 @@ ZEEK_LOG_DIR=./test-data npm run dev
 
 ## Tools
 
-zeek-mcp registers **39 tools**. Read-only Zeek/Suricata query and analysis tools make up most of the set; TheHive/MISP creation and PCAP replay require the mutation gate described below.
+zeek-mcp registers **44 tools**. Read-only Zeek/Suricata query and analysis tools make up most of the set; TheHive/MISP creation and PCAP replay require the mutation gate described below.
 
 ### Connection Analysis
 
@@ -229,6 +229,16 @@ zeek-mcp registers **39 tools**. Read-only Zeek/Suricata query and analysis tool
 |------|-------------|
 | `zeek_query_ssh` | Search SSH connections by auth status, direction, client/server |
 | `zeek_ssh_bruteforce` | Detect SSH brute force attempts exceeding a failure threshold |
+
+### Authentication & Windows Protocols
+
+| Tool | Description |
+|------|-------------|
+| `zeek_query_kerberos` | Search Kerberos authentication and ticket activity |
+| `zeek_query_ntlm` | Search NTLM authentication attempts and account fields |
+| `zeek_query_rdp` | Search RDP session and client details |
+| `zeek_query_smb` | Search SMB share mappings and file activity by path or operation fields |
+| `zeek_query_dce_rpc` | Search DCE-RPC endpoints and operations |
 
 ### DHCP & Asset Discovery
 

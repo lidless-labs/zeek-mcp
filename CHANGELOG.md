@@ -15,4 +15,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Corrected the documented tool count from 25 to the actual **39 tools**, and added the previously undocumented JA3 fingerprinting, network baseline, PCAP replay, TheHive, and MISP tools to the tool tables.
 
 ### Added
+- Read-only Kerberos, NTLM, SMB mapping/file, RDP, and DCE-RPC log query tools, with cross-log host and UID investigation coverage.
 - Maintainer-health files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue templates (bug, feature, config with blank issues disabled and contact links), a pull request template with a no-PII content checklist, and this changelog.
