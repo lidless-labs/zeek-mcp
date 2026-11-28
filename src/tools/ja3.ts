@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -24,7 +25,8 @@ export function registerJa3Tools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_ja3_fingerprints",
     "Extract and analyze JA3/JA3S TLS fingerprints from SSL logs. Identifies client TLS implementations and can detect known malicious fingerprints. JA3 fingerprints persist even when domains/IPs change, making them valuable for tracking threat actors.",
     {
@@ -36,7 +38,6 @@ export function registerJa3Tools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       limit: z.number().int().min(1).max(10000).default(500).describe("Max records to analyze"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];
@@ -167,7 +168,8 @@ export function registerJa3Tools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_ja3_hunt",
     "Hunt for known malicious JA3 fingerprints across SSL logs. Compares all observed JA3 hashes against a built-in database of malware families (CobaltStrike, Emotet, TrickBot, etc.) and returns any matches.",
     {
@@ -178,7 +180,6 @@ export function registerJa3Tools(
         label: z.string().describe("Description of what this hash identifies"),
       })).optional().describe("Additional JA3 hashes to hunt for beyond the built-in database"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {

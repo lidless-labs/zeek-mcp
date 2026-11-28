@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -7,7 +8,8 @@ export function registerSoftwareTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_software_inventory",
     "List detected software and versions on the network from Zeek's protocol analysis. Useful for asset discovery and vulnerability assessment.",
     {
@@ -16,7 +18,6 @@ export function registerSoftwareTools(
       timeFrom: z.string().optional().describe("Start time (ISO 8601)"),
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];

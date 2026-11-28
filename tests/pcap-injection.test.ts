@@ -34,8 +34,8 @@ type ToolHandler = (params: Record<string, unknown>) => Promise<unknown>;
 function makeServerStub() {
   const handlers: Record<string, ToolHandler> = {};
   const server = {
-    tool: (name: string, _desc: string, _schema: unknown, ...args: unknown[]) => {
-      handlers[name] = args.at(-1) as ToolHandler;
+    registerTool: (name: string, _config: unknown, handler: ToolHandler) => {
+      handlers[name] = handler;
     },
   };
   return { server, handlers };

@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -8,7 +9,8 @@ export function registerSensorTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "nids_sensor_status",
     "Get the current status of the NIDS sensor: available Zeek log files with sizes, record counts, and freshness. Also checks Suricata eve.json status. Use this to understand what data is available before running queries.",
     {},

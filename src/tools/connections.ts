@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 // content-guard: allow infrastructure/private-ipv4 file
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -9,7 +10,8 @@ export function registerConnectionTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_query_connections",
     "Search Zeek connection logs with flexible filters. Supports CIDR notation for IPs, connection state filtering, duration/byte thresholds, and time ranges.",
     {
@@ -28,7 +30,6 @@ export function registerConnectionTools(
       limit: z.number().int().min(1).max(10000).default(100).describe("Max results (default 100)"),
       sortBy: z.string().optional().describe("Sort field (default: ts descending)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];
@@ -91,7 +92,8 @@ export function registerConnectionTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_connection_summary",
     "Get statistical summary of connections over a time period - top talkers, services, bytes, and connection counts.",
     {
@@ -99,7 +101,6 @@ export function registerConnectionTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       groupBy: z.enum(["src", "dst", "service", "port", "proto"]).optional().describe("Primary grouping dimension"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {
@@ -146,7 +147,8 @@ export function registerConnectionTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_long_connections",
     "Find unusually long-lived connections that may indicate C2 beacons, tunnels, or persistent backdoors.",
     {
@@ -155,7 +157,6 @@ export function registerConnectionTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       limit: z.number().int().min(1).max(10000).default(100).describe("Max results"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {
