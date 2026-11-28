@@ -11,9 +11,11 @@ export function fieldFilterSchema(logType: LogType, field: string) {
   if (!definition) throw new Error(`No field definition for ${logType}.${field}`);
   const valueSchema = definition.type === "bool"
     ? z.boolean()
-    : definition.type === "count" || definition.type === "interval"
-      ? z.number()
-      : z.string();
+    : definition.type === "count"
+      ? z.number().int()
+      : definition.type === "interval"
+        ? z.number()
+        : z.string();
   return valueSchema.optional().describe(`Filter by ${field}`);
 }
 

@@ -18,3 +18,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read-only Kerberos, NTLM, SMB mapping/file, RDP, and DCE-RPC log query tools, with cross-log host and UID investigation coverage.
 - Declare MCP tool annotations for every registered tool through `registerTool`.
 - Maintainer-health files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue templates (bug, feature, config with blank issues disabled and contact links), a pull request template with a no-PII content checklist, and this changelog.
+- `nids_sensor_status` capture-loss and packet statistics, per-peer one-hour loss summaries, configurable loss warnings, stale and unavailable quality-log states; `zeekActive` now clears when capture loss is high.

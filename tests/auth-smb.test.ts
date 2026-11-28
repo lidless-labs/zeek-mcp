@@ -78,9 +78,18 @@ describe("Windows protocol log queries", () => {
 
   it("accepts a boolean NTLM filter through the MCP tool", async () => {
     await withMcpTools(async (client) => {
-      const result = await client.callTool({ name: "zeek_query_ntlm", arguments: { success: true } });
-      expect(parseResult(result).count).toBe(1);
+      const succeeded = parseResult(await client.callTool({ name: "zeek_query_ntlm", arguments: { success: true } }));
+      expect(succeeded.count).toBe(1);
+      expect(succeeded.records[0].username).toBe("alice");
+      const failed = parseResult(await client.callTool({ name: "zeek_query_ntlm", arguments: { success: false } }));
+      expect(failed.count).toBe(1);
+      expect(failed.records[0].username).toBe("bob");
     });
+  });
+
+  it.each([[true, "alice"], [false, "bob"]] as const)("filters TSV NTLM success=%s from T/F values", async (success, username) => {
+    const rows = await executeQuery(tsvConfig, { logType: "ntlm", filters: [{ field: "success", op: "eq", value: success }], limit: 10 });
+    expect(rows.map((row) => row.username)).toEqual([username]);
   });
 
   it("finds smb_files by connection UID", async () => {

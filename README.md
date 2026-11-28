@@ -302,7 +302,9 @@ zeek-mcp registers **44 tools**. Read-only Zeek/Suricata query and analysis tool
 
 | Tool | Description |
 |------|-------------|
-| `nids_sensor_status` | Live sensor status: log inventory, sizes, freshness, health checks |
+| `nids_sensor_status` | Live sensor status: log inventory, sizes, freshness, capture quality, packet statistics, and health checks |
+
+`nids_sensor_status` reports the latest and worst `capture_loss.log` percentage per peer over the last hour, plus the latest documented `stats.log` counters per peer. Missing or unreadable files are returned as unavailable with a hint to load Zeek's `policy/misc/capture-loss.zeek` or `policy/misc/stats.zeek` script. Capture-loss or packet-stat data without a record in the last hour is marked stale with its last timestamp. `health.captureLossHigh` is true when the latest loss for any peer exceeds `ZEEK_CAPTURE_LOSS_WARN_PERCENT`; in that case `health.zeekActive` is false even if Zeek is still writing logs.
 
 ### External telemetry
 
@@ -328,7 +330,7 @@ PCAP replay still requires `ZEEK_ALLOW_MUTATION=1` and `confirm: true`. Script a
 
 ## Supported Log Types
 
-conn, dns, http, ssl, files, notice, weird, x509, smtp, ssh, dpd, software, dhcp, ntp, ocsp, websocket
+conn, dns, http, ssl, files, notice, weird, x509, smtp, ssh, dpd, software, dhcp, ntp, ocsp, websocket, capture_loss, stats, kerberos, ntlm, smb_mapping, smb_files, rdp, dce_rpc
 
 ## Configuration
 
@@ -349,6 +351,7 @@ PCAP replay creates analysis files and starts Zeek locally or in a container. En
 | `ZEEK_LOG_DIR` | `/opt/zeek/logs/current` | Path to current Zeek logs |
 | `ZEEK_LOG_ARCHIVE` | `/opt/zeek/logs` | Path to archived/rotated logs |
 | `ZEEK_LOG_FORMAT` | `json` | Log format: `json` or `tsv` |
+| `ZEEK_CAPTURE_LOSS_WARN_PERCENT` | `5` | Capture-loss percentage above which `nids_sensor_status` reports degraded health |
 | `ZEEK_MAX_RESULTS` | `1000` | Maximum results per query |
 | `ZEEK_MAX_SCAN` | `1000000` | Maximum input lines scanned per query across selected files, including comments and malformed lines. Queries stop at this budget and report `truncated: true`. Read failures also report incomplete results with this flag. |
 | `ZEEK_MAX_DATE_RANGE_DAYS` | `31` | Maximum calendar dates in a query window. Larger ranges are rejected before log-directory access. |
@@ -435,7 +438,7 @@ TheHive and MISP creation writes alerts, cases, and events using your credential
 npm test
 ```
 
-302 tests covering parsers (JSON + TSV), query engine, CIDR/wildcard filters, analytics (entropy, beaconing, anomaly detection), Suricata eve.json parsing, DHCP log parsing, protocol logs, and sensor status.
+323 tests covering parsers (JSON + TSV), query engine, CIDR/wildcard filters, analytics (entropy, beaconing, anomaly detection), Suricata eve.json parsing, DHCP log parsing, protocol logs, and sensor status.
 
 ### Generate Test Data
 
@@ -459,7 +462,7 @@ zeek-mcp/
   src/
     index.ts                 # MCP server entry point + tool registration
     config.ts                # Environment config + validation
-    types.ts                 # Zeek log type definitions (22 log types)
+    types.ts                 # Zeek log type definitions (24 log types)
     resources.ts             # MCP resources
     prompts.ts               # MCP prompts (4 workflows)
     parser/

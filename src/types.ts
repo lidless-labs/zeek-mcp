@@ -278,6 +278,8 @@ export type LogType =
   | "ntp"
   | "ocsp"
   | "websocket"
+  | "capture_loss"
+  | "stats"
   | "kerberos"
   | "ntlm"
   | "smb_mapping"
@@ -444,10 +446,27 @@ export const LOG_FIELD_DEFINITIONS: Record<LogType, LogFieldDef[]> = {
     { name: "id.orig_h", type: "addr", description: "Source IP" },
     { name: "id.resp_h", type: "addr", description: "Destination IP" },
   ],
-  kerberos: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "request_type:string", "client:string", "service:string", "success:bool", "error_code:count", "error_msg:string", "from:time", "till:time", "cipher:string", "forwardable:bool", "renewable:bool"].map(fieldDef),
+  capture_loss: [
+    { name: "ts", type: "time", description: "Interval timestamp" },
+    { name: "ts_delta", type: "interval", description: "Interval duration in seconds" },
+    { name: "peer", type: "string", description: "Peer reporting capture loss" },
+    { name: "gaps", type: "count", description: "Number of sequence gaps" },
+    { name: "acks", type: "count", description: "Number of acknowledgements" },
+    { name: "percent_lost", type: "double", description: "Percentage of packets lost in the interval" },
+  ],
+  stats: [
+    { name: "ts", type: "time", description: "Timestamp of this stats interval" },
+    { name: "peer", type: "string", description: "Peer reporting these interval statistics" },
+    { name: "pkts_proc", type: "count", description: "Packets processed during this stats interval" },
+    { name: "bytes_recv", type: "count", description: "Bytes received during this stats interval" },
+    { name: "pkts_dropped", type: "count", description: "Packets dropped during this stats interval" },
+    { name: "pkts_link", type: "count", description: "Packets observed at the link layer during this stats interval" },
+    { name: "mem", type: "count", description: "Amount of memory currently in use (in MB)" },
+  ],
+  kerberos: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "request_type:string", "client:string", "service:string", "success:bool", "error_msg:string", "from:time", "till:time", "cipher:string", "forwardable:bool", "renewable:bool"].map(fieldDef),
   ntlm: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "username:string", "hostname:string", "domainname:string", "server_nb_computer_name:string", "server_dns_computer_name:string", "server_tree_name:string", "success:bool"].map(fieldDef),
   smb_mapping: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "path:string", "service:string", "share_type:string", "native_file_system:string"].map(fieldDef),
-  smb_files: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "fuid:string", "action:string", "path:string", "name:string", "size:count", "prev_name:string", "times:record"].map(fieldDef),
+  smb_files: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "fuid:string", "action:enum", "path:string", "name:string", "size:count", "prev_name:string", "times.modified:time", "times.accessed:time", "times.created:time", "times.changed:time"].map(fieldDef),
   rdp: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "cookie:string", "result:string", "security_protocol:string", "client_channels:vector", "keyboard_layout:string", "client_build:string", "client_name:string", "client_dig_product_id:string", "desktop_width:count", "desktop_height:count", "requested_color_depth:string", "cert_type:string", "cert_count:count", "cert_permanent:bool", "encryption_level:string", "encryption_method:string", "ssl:bool"].map(fieldDef),
   dce_rpc: ["ts:time", "uid:string", "id.orig_h:addr", "id.orig_p:port", "id.resp_h:addr", "id.resp_p:port", "rtt:interval", "named_pipe:string", "endpoint:string", "operation:string"].map(fieldDef),
 };
