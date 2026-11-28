@@ -1,3 +1,4 @@
+import { registerReadOnlyTool, registerWriteTool } from "./annotations.js";
 import { requestRemoteJson, remoteOutput, remoteFailureResponse, remoteMutationFailureResponse, RemoteRequestFailure } from "./remote.js";
 import { checkMutationAllowed } from "./mutation.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -72,7 +73,8 @@ export function registerTheHiveTools(server: McpServer): void {
   const config = getTheHiveConfig();
   const allowMutation = process.env.ZEEK_ALLOW_MUTATION === "1";
 
-  server.tool(
+  registerWriteTool(
+    server,
     "thehive_create_alert",
     "Create a TheHive alert from NIDS findings. Includes observables (IPs, domains, hashes), severity, TLP marking, and alert description. Use after investigating suspicious activity in Zeek/Suricata logs. Requires ZEEK_ALLOW_MUTATION=1 and confirm: true.",
     {
@@ -96,7 +98,6 @@ export function registerTheHiveTools(server: McpServer): void {
         tags: z.array(z.string()).optional(),
       })).optional().describe("Observables to attach to the alert"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async (params) => {
       const gate = checkMutationAllowed(allowMutation, params, "thehive_create_alert");
       if (!gate.allowed) return gate.response;
@@ -168,9 +169,11 @@ export function registerTheHiveTools(server: McpServer): void {
         });
       }
     },
+    { openWorldHint: true },
   );
 
-  server.tool(
+  registerWriteTool(
+    server,
     "thehive_create_case",
     "Create a TheHive case for in-depth investigation. Escalate from alerts or create directly from significant NIDS findings. Cases support tasks, observables, and collaborative investigation. Requires ZEEK_ALLOW_MUTATION=1 and confirm: true.",
     {
@@ -195,7 +198,6 @@ export function registerTheHiveTools(server: McpServer): void {
         tags: z.array(z.string()).optional(),
       })).optional().describe("Observables to attach"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async (params) => {
       const gate = checkMutationAllowed(allowMutation, params, "thehive_create_case");
       if (!gate.allowed) return gate.response;
@@ -277,9 +279,11 @@ export function registerTheHiveTools(server: McpServer): void {
         });
       }
     },
+    { openWorldHint: true },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "thehive_search_cases",
     "Search existing TheHive cases and alerts. Find related investigations, check for duplicates, or review open cases.",
     {
@@ -360,5 +364,6 @@ export function registerTheHiveTools(server: McpServer): void {
         return remoteFailureResponse("TheHive", error);
       }
     },
+    { openWorldHint: true },
   );
 }

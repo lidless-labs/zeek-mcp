@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -8,7 +9,8 @@ export function registerAnomalyTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_detect_anomalies",
     "Run statistical anomaly detection across connection logs. Detects port scanning, data exfiltration (statistical outliers in bytes sent), and high-volume connections to unusual ports without identified services.",
     {
@@ -16,7 +18,6 @@ export function registerAnomalyTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       minSeverity: z.enum(["low", "medium", "high", "critical"]).default("low").describe("Minimum severity to include (default: low)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {

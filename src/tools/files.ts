@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -28,7 +29,8 @@ export function registerFileTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_query_files",
     "Search Zeek file extraction logs. Filter by MIME type, filename, hash values, source IP, and file size.",
     {
@@ -43,7 +45,6 @@ export function registerFileTools(
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
       limit: z.number().int().min(1).max(10000).default(100).describe("Max results"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const filters: FilterDef[] = [];
@@ -100,14 +101,14 @@ export function registerFileTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_executable_downloads",
     "Find executable file transfers on the network - PE, ELF, Mach-O binaries and scripts that may indicate malware delivery.",
     {
       timeFrom: z.string().optional().describe("Start time (ISO 8601)"),
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {

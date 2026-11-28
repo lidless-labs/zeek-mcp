@@ -77,7 +77,6 @@ it("publishes the state and external-system annotations of gated tools", async (
       expect(listed.tools.find((tool) => tool.name === name)?.annotations).toEqual({
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: false,
         openWorldHint: name !== "pcap_analyze",
       });
     }

@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -9,7 +10,8 @@ export function registerInvestigationTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_investigate_host",
     "Comprehensive investigation of all activity for a specific host across all Zeek log types - connections, DNS, HTTP, SSL, files, notices, SSH, and software.",
     {
@@ -17,7 +19,6 @@ export function registerInvestigationTools(
       timeFrom: z.string().optional().describe("Start time (ISO 8601)"),
       timeTo: z.string().optional().describe("End time (ISO 8601)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const timeRange = {
@@ -138,13 +139,13 @@ export function registerInvestigationTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_investigate_uid",
     "Follow a specific connection UID across all Zeek log types to reconstruct the complete session lifecycle.",
     {
       uid: z.string().describe("Zeek connection UID to investigate"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const uidFilter: FilterDef[] = [

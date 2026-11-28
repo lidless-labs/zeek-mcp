@@ -1,3 +1,4 @@
+import { registerReadOnlyTool } from "./annotations.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ZeekConfig } from "../config.js";
@@ -8,14 +9,14 @@ export function registerBaselineTools(
   server: McpServer,
   config: ZeekConfig,
 ): void {
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_network_baseline",
     "Generate a statistical baseline of normal network activity. Calculates averages, standard deviations, and distributions for connections, bytes, services, and protocols. Use as a reference point to identify deviations that may indicate compromise.",
     {
       timeFrom: z.string().optional().describe("Baseline period start (ISO 8601)"),
       timeTo: z.string().optional().describe("Baseline period end (ISO 8601)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {
@@ -133,7 +134,8 @@ export function registerBaselineTools(
     },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "zeek_detect_outliers",
     "Compare current network activity against a baseline and identify statistical outliers. Flags hosts with unusual byte volumes, connection counts, port diversity, or timing patterns that deviate significantly from the norm.",
     {
@@ -141,7 +143,6 @@ export function registerBaselineTools(
       timeTo: z.string().optional().describe("Current period end (ISO 8601)"),
       stdDevThreshold: z.number().min(1).max(10).default(3).describe("Standard deviations from mean to flag (default 3)"),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async (params) => {
       try {
         const records = await executeQuery(config, {

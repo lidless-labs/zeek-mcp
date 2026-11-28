@@ -1,3 +1,4 @@
+import { registerReadOnlyTool, registerWriteTool } from "./annotations.js";
 import { requestRemoteJson, remoteOutput, remoteFailureResponse, remoteFailureDetails, remoteMutationFailureResponse, RemoteRequestFailure } from "./remote.js";
 import { checkMutationAllowed } from "./mutation.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -75,7 +76,8 @@ export function registerMispTools(server: McpServer): void {
   const config = getMispConfig();
   const allowMutation = process.env.ZEEK_ALLOW_MUTATION === "1";
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "misp_search_iocs",
     "Search MISP for indicators of compromise (IOCs). Look up IPs, domains, hashes, URLs, and other observables against MISP's threat intelligence database. Returns matching events, attributes, and context.",
     {
@@ -142,9 +144,11 @@ export function registerMispTools(server: McpServer): void {
         return remoteFailureResponse("MISP", error);
       }
     },
+    { openWorldHint: true },
   );
 
-  server.tool(
+  registerReadOnlyTool(
+    server,
     "misp_bulk_lookup",
     "Check multiple IOCs against MISP in a single call. Useful for batch-checking IPs, domains, or hashes found during Zeek/Suricata analysis.",
     {
@@ -248,9 +252,11 @@ export function registerMispTools(server: McpServer): void {
         return remoteFailureResponse("MISP", error);
       }
     },
+    { openWorldHint: true },
   );
 
-  server.tool(
+  registerWriteTool(
+    server,
     "misp_add_event",
     "Create a MISP event from NIDS findings to share threat intelligence. Includes attributes (IOCs), tags, and threat level classification. Requires ZEEK_ALLOW_MUTATION=1 and confirm: true.",
     {
@@ -268,7 +274,6 @@ export function registerMispTools(server: McpServer): void {
         toIds: z.boolean().optional().describe("Use for IDS signature generation"),
       })).optional().describe("Attributes/IOCs to include"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async (params) => {
       const gate = checkMutationAllowed(allowMutation, params, "misp_add_event");
       if (!gate.allowed) return gate.response;
@@ -323,6 +328,7 @@ export function registerMispTools(server: McpServer): void {
         return remoteMutationFailureResponse("MISP", error, { eventId });
       }
     },
+    { openWorldHint: true },
   );
 }
 
