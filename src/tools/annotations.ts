@@ -4,6 +4,17 @@ import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 
 export interface ToolAnnotationOptions {
   openWorldHint?: boolean;
+  destructiveHint?: boolean;
+}
+
+// Tools default to the closed-world assumption. Pass openWorldHint: true when
+// the tool reads from or writes to a remote service.
+function readOnly(openWorldHint: boolean): ToolAnnotations {
+  return {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint,
+  };
 }
 
 export function registerReadOnlyTool<Args extends ZodRawShapeCompat>(
@@ -14,10 +25,7 @@ export function registerReadOnlyTool<Args extends ZodRawShapeCompat>(
   callback: ToolCallback<Args>,
   options: ToolAnnotationOptions = {},
 ): RegisteredTool {
-  const annotations: ToolAnnotations = {
-    readOnlyHint: true,
-    openWorldHint: options.openWorldHint ?? false,
-  };
+  const annotations = readOnly(options.openWorldHint ?? false);
   return server.registerTool(name, { description, inputSchema, annotations }, callback);
 }
 
@@ -31,7 +39,7 @@ export function registerWriteTool<Args extends ZodRawShapeCompat>(
 ): RegisteredTool {
   const annotations: ToolAnnotations = {
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: options.destructiveHint ?? false,
     openWorldHint: options.openWorldHint ?? false,
   };
   return server.registerTool(name, { description, inputSchema, annotations }, callback);

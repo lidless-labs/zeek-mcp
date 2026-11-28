@@ -45,12 +45,12 @@ npm run generate-logs
 
 ## Adding a tool
 
-Tools are grouped by domain under `src/tools/<domain>.ts`, each file exporting a `register<Domain>Tools(server, config)` function that calls `server.tool(name, description, schema, handler)`. To add one:
+Tools are grouped by domain under `src/tools/<domain>.ts`. Each file exports a `register<Domain>Tools(server, config)` function that registers tools with `registerReadOnlyTool` or `registerWriteTool` from `src/tools/annotations.ts`. The aggregate `registerTools` function in `src/tools/register.ts` is wired into `src/index.ts`. To add one:
 
 1. Add the handler to the appropriate `src/tools/*.ts` file (or create a new one).
-2. Wire its `register*` function into `src/index.ts`.
+2. Register it with `registerReadOnlyTool` or `registerWriteTool`, as appropriate, and wire its `register*` function into `registerTools` in `src/tools/register.ts`.
 3. Add a row to the tool table in `README.md` **and** update the tool count in the header and the `## Tools` lede so they stay accurate.
-4. Add a test under `tests/`.
+4. Add a test under `tests/`, including its expected annotations in `tests/annotations.test.ts`.
 5. Add a `## [Unreleased]` entry to `CHANGELOG.md`.
 
 ## Commits and pull requests

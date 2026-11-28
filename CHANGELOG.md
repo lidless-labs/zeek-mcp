@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Declare MCP tool annotations for every registered tool through `registerTool`.
+
 ### Changed
 - Require Node.js 22 or newer. CI tests Node 22 and 24, checks types and production dependency advisories, and pins GitHub Actions to commit SHAs.
 - Refresh the MCP SDK and HTTP dependencies, and report the MCP server version from package metadata.
