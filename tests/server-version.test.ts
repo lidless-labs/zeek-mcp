@@ -11,7 +11,7 @@ it("reports the package version during MCP initialization", async () => {
   pkg.version = "0.0.0-example";
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify(pkg));
   fs.cpSync("src", path.join(root, "src"), { recursive: true });
-  fs.symlinkSync(path.resolve("node_modules"), path.join(root, "node_modules"), "dir");
+  fs.symlinkSync(path.resolve("node_modules"), path.join(root, "node_modules"), "junction");
   const client = new Client({ name: "example", version: "1.0.0" });
   const transport = new StdioClientTransport({
     command: process.execPath,
