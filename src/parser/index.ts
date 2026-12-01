@@ -167,6 +167,14 @@ export function resolveLogPath(
   logType: LogType,
   date?: string,
 ): string[] {
+  return resolveLogPaths(config, logType, date).paths;
+}
+
+function resolveLogPaths(
+  config: ZeekConfig,
+  logType: LogType,
+  date?: string,
+): { paths: string[]; incomplete: boolean } {
   const filename = `${logType}.log`;
   const paths: string[] = [];
 
@@ -179,12 +187,13 @@ export function resolveLogPath(
     if (fs.existsSync(gzPath)) {
       paths.push(gzPath);
     }
-    return paths.sort();
+    return { paths: paths.sort(), incomplete: false };
   }
 
-  if (!isArchiveDateDirectory(config.logArchive, date)) return paths;
+  if (!isArchiveDateDirectory(config.logArchive, date)) return { paths, incomplete: false };
 
-  const archivePath = path.join(config.logArchive, date, filename);
+  const archiveDir = path.join(config.logArchive, date);
+  const archivePath = path.join(archiveDir, filename);
   if (fs.existsSync(archivePath)) {
     paths.push(archivePath);
   }
@@ -194,25 +203,22 @@ export function resolveLogPath(
     paths.push(gzArchivePath);
   }
 
-  const rotatedGlob = path.join(config.logArchive, date);
-  if (fs.existsSync(rotatedGlob)) {
-    try {
-      const files = fs.readdirSync(rotatedGlob);
-      for (const f of files) {
-        if (
-          f.startsWith(`${logType}.`) &&
-          f !== filename &&
-          f !== filename + ".gz"
-        ) {
-          paths.push(path.join(rotatedGlob, f));
-        }
+  try {
+    const files = fs.readdirSync(archiveDir);
+    for (const f of files) {
+      if (
+        f.startsWith(`${logType}.`) &&
+        f !== filename &&
+        f !== filename + ".gz"
+      ) {
+        paths.push(path.join(archiveDir, f));
       }
-    } catch {
-      // directory may not be readable
     }
+  } catch {
+    return { paths: paths.sort(), incomplete: true };
   }
 
-  return paths.sort();
+  return { paths: paths.sort(), incomplete: false };
 }
 
 function isArchiveDateDirectory(logArchive: string, date: string): boolean {
@@ -254,7 +260,8 @@ export async function scanLogs(
   tomorrow.setDate(tomorrow.getDate() + 1);
   const currentOverlaps = toTs >= today.getTime() / 1000 && fromTs < tomorrow.getTime() / 1000;
   for (const date of selections) {
-    const paths = resolveLogPath(config, logType, date);
+    const { paths, incomplete: resolutionIncomplete } = resolveLogPaths(config, logType, date);
+    incomplete ||= resolutionIncomplete;
     if (newestFirst && date) paths.reverse();
     for (const file of paths) {
       const rotation = date ? rotationInterval(file, date) : undefined;

@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { gzipSync } from "node:zlib";
 import { getConfig } from "../src/config.js";
-import { readLogFile, readRecentLogRecords, queryLog } from "../src/parser/index.js";
+import { readLogFile, readRecentLogRecords, queryLog, resolveLogPath } from "../src/parser/index.js";
 import * as path from "node:path";
 
 vi.mock("node:fs", async (original) => ({ ...await original<typeof import("node:fs")>() }));
@@ -381,6 +381,37 @@ describe("streaming log bounds", () => {
       }));
     };
     const config = (root: string) => ({ logDir: root, logArchive: root, logFormat: "json" as const, maxResults: 100, maxDateRangeDays: 7 });
+
+    it("marks failed rotation enumeration as truncated while retaining discovered records", async () => {
+      const root = fixture();
+      const failedDay = "2024-02-01";
+      const nextDay = "2024-02-02";
+      addArchive(root, failedDay, "plain", "192.0.2.10");
+      addArchive(root, nextDay, "next-day", "192.0.2.11");
+      const ts = new Date(`${failedDay}T12:00:00`).getTime() / 1000;
+      fs.writeFileSync(path.join(root, failedDay, "conn.log.gz"), gzipSync(JSON.stringify({ ts, uid: "gzip" })));
+      vi.spyOn(fs, "readdirSync").mockImplementationOnce(() => {
+        throw Object.assign(new Error("cannot read archive directory"), { code: "EACCES" });
+      });
+
+      const records = await queryLog(config(root), "conn", `${failedDay}T00:00:00`, `${nextDay}T23:59:59`);
+
+      expect(records.map((record) => record.uid)).toEqual(["plain", "gzip", "next-day"]);
+      expect(records.truncated).toBe(true);
+    });
+
+    it("treats a missing archive day as empty", async () => {
+      const root = fixture();
+      const missingDay = "2024-02-01";
+      const nextDay = "2024-02-02";
+      addArchive(root, nextDay, "next-day", "192.0.2.11");
+
+      expect(resolveLogPath(config(root), "conn", missingDay)).toEqual([]);
+      const records = await queryLog(config(root), "conn", `${missingDay}T00:00:00`, `${nextDay}T23:59:59`);
+
+      expect(records.map((record) => record.uid)).toEqual(["next-day"]);
+      expect(records.truncated).toBeUndefined();
+    });
 
     it("scans every archive from the oldest date through an upper bound, in order", async () => {
       const root = fixture();
