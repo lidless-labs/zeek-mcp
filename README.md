@@ -170,6 +170,23 @@ Codex writes the entry to `~/.codex/config.toml` under `[mcp_servers.zeek]`. Ver
 ZEEK_LOG_DIR=/opt/zeek/logs/current ZEEK_LOG_FORMAT=tsv node dist/index.js
 ```
 
+### Local HTTP transport (optional)
+
+For clients that import servers over Streamable HTTP, run the built `zeek-mcp-http` entry (`npm run build && npm run start:http` from a clone). Stdio stays the default and is unchanged. The HTTP entry uses the shared transport from `effect-operator-kit` v0.3.0 and exposes the same tools, with the same read-only annotations, telemetry labeling, result bounds and mutation gate.
+
+```bash
+ZEEK_MCP_HTTP_TOKEN="$(openssl rand -hex 32)" npm run start:http
+```
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ZEEK_MCP_HTTP_TOKEN` | required | Bearer token, 32 characters or more. Must differ from `THEHIVE_API_KEY` and `MISP_API_KEY`. Requests without it get 401. |
+| `ZEEK_MCP_HTTP_HOST` | `127.0.0.1` | Bind address. Wildcard addresses (`0.0.0.0`, `::`) are refused. |
+| `ZEEK_MCP_HTTP_PORT` | `3141` | Listen port. |
+| `ZEEK_MCP_HTTP_ALLOWED_HOSTS`, `ZEEK_MCP_HTTP_ALLOWED_ORIGINS` | none | Extra Host and Origin values to accept, comma separated. |
+
+The endpoint is `http://127.0.0.1:3141/mcp` unless you change the host or port. The server is for non-browser MCP clients on the local machine.
+
 ### Development
 
 ```bash

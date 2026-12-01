@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Corrected the documented tool count from 25 to the actual **39 tools**, and added the previously undocumented JA3 fingerprinting, network baseline, PCAP replay, TheHive, and MISP tools to the tool tables.
 
 ### Added
+- Optional local Streamable HTTP transport (`zeek-mcp-http`, `npm run start:http`) from the shared `effect-operator-kit` v0.3.0 (pinned by commit, bundled at build time). It requires `ZEEK_MCP_HTTP_TOKEN` (32 or more characters, distinct from `THEHIVE_API_KEY` and `MISP_API_KEY`), binds loopback by default, refuses wildcard binds, and answers 401 without the bearer token. Stdio is unchanged, and the telemetry labeling, result bounds and mutation gate apply to both transports. No new tools or write actions.
 - Read-only Kerberos, NTLM, SMB mapping/file, RDP, and DCE-RPC log query tools, with cross-log host and UID investigation coverage.
 - Declare MCP tool annotations for every registered tool through `registerTool`.
 - Maintainer-health files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue templates (bug, feature, config with blank issues disabled and contact links), a pull request template with a no-PII content checklist, and this changelog.
