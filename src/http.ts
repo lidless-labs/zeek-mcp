@@ -6,8 +6,8 @@ import { createZeekServer, hardenTransport } from "./server.js";
 // refuses wildcard binds, and enforces the bearer token on every request.
 // ZEEK_MCP_HTTP_TOKEN is mandatory here (at least 32 characters) and must
 // differ from the upstream credentials this server can hold.
-const token = process.env.ZEEK_MCP_HTTP_TOKEN;
-if (!token) {
+const token = process.env.ZEEK_MCP_HTTP_TOKEN?.trim();
+if (!token || token.length < 32) {
   console.error("zeek-mcp-http: ZEEK_MCP_HTTP_TOKEN is required (at least 32 characters).");
   process.exit(1);
 }
@@ -21,6 +21,7 @@ try {
     envPrefix: "ZEEK_MCP_HTTP", // _TOKEN, _HOST, _PORT, _ALLOWED_HOSTS, _ALLOWED_ORIGINS
     defaultPort: 3141,
     requestMatching: "exact",
+    token,
     distinctFrom: upstreamSecrets,
     createServer: () => {
       const server = createZeekServer();

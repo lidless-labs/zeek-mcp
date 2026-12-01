@@ -102,6 +102,12 @@ describe("startup refusals", () => {
     expect(result.stderr).toContain("ZEEK_MCP_HTTP_TOKEN");
   }, 15000);
 
+  it("refuses a blank configured token", async () => {
+    const result = await runToExit(baseEnv({ ZEEK_MCP_HTTP_TOKEN: "   ", ZEEK_MCP_HTTP_PORT: "0" }));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("ZEEK_MCP_HTTP_TOKEN is required");
+  }, 15000);
+
   it("rejects a token shorter than 32 characters", async () => {
     const result = await runToExit(baseEnv({ ZEEK_MCP_HTTP_TOKEN: "short-token", ZEEK_MCP_HTTP_PORT: "0" }));
     expect(result.code).not.toBe(0);

@@ -143,3 +143,18 @@ it("omits absent object fields while keeping nulls and zero values", async () =>
   const { serializeTelemetryData } = await import("../src/telemetry.js");
   expect(JSON.parse(serializeTelemetryData({ absent: undefined, value: null, count: 0 }))).toEqual({ value: null, count: 0 });
 });
+
+it("caps the serialized tool result and retains provenance for escaped telemetry", async () => {
+  const { protectTelemetryMessage, TELEMETRY_NOTICE } = await import("../src/telemetry.js");
+  const summary = Array.from({ length: 30 }, () => ({ signature: "\\".repeat(3000) }));
+  const response = protectTelemetryMessage({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { content: [{ type: "text", text: JSON.stringify(summary) }] },
+  });
+  expect("result" in response).toBe(true);
+  if (!("result" in response)) return;
+  expect(Buffer.byteLength(JSON.stringify(response.result))).toBeLessThanOrEqual(90000);
+  expect(response.result.structuredContent).toMatchObject({ truncated: true });
+  expect(JSON.stringify(response.result.content)).toContain(TELEMETRY_NOTICE);
+});
