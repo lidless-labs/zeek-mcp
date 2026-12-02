@@ -1,19 +1,20 @@
 {
   "name": "zeek-mcp",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "MCP server for Zeek network analysis framework - query and analyze Zeek logs via AI",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "zeek-mcp": "dist/index.js",
+    "zeek-mcp": "dist/mcp-bin.js",
     "zeek-mcp-http": "dist/http.js"
   },
   "scripts": {
     "build": "tsup",
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js",
+    "dev": "tsx watch src/mcp-bin.ts",
+    "start": "node dist/mcp-bin.js",
     "start:http": "node dist/http.js",
     "test": "vitest run",
+    "test:package": "node scripts/check-package.mjs",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "generate-logs": "tsx scripts/generate-zeek-logs.ts",
@@ -25,6 +26,10 @@
   },
   "author": "Solomon Neas <me@solomonneas.dev>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lidless-labs/zeek-mcp.git"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
     "undici": "^7.28.0",

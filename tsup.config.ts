@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/index.ts", "src/http.ts"],
+  entry: ["src/index.ts", "src/mcp-bin.ts", "src/http.ts"],
   format: ["esm"],
   target: "node20",
   outDir: "dist",
