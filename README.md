@@ -66,15 +66,6 @@ The listener caps request bodies at 1 MiB and sessions at 128. Sessions expire a
 
 Both entry points share the tool registration and outbound telemetry handling. [Stdio launcher](src/mcp-bin.ts) · [Stdio transport](src/index.ts) · [HTTP transport](src/http.ts) · [Shared server](src/server.ts)
 
-```mermaid
-flowchart LR
-    A["zeek-mcp (stdio)"] --> C["Shared server factory"]
-    B["zeek-mcp-http (Streamable HTTP)"] --> C
-    C --> D["Tool registration"]
-    A --> E["Outbound telemetry labeling and limits"]
-    B --> E
-```
-
 ### Optional integrations and PCAP
 
 TheHive and MISP tools use their service base URLs and API keys. Set the URL for each configured service, for example `https://thehive.example` or `https://misp.example`. [TheHive tools](src/tools/thehive.ts) · [MISP tools](src/tools/misp.ts) · [PCAP tools](src/tools/pcap.ts)
@@ -150,7 +141,7 @@ The server reads Zeek and Suricata telemetry without writing to those logs or ca
 
 The Zeek query engine caps returned records at the lower of the requested limit and `ZEEK_MAX_RESULTS`. It rejects date windows over the configured cap and marks results with `truncated: true` when the scan budget is reached or a log read is incomplete. Host and UID investigations can run several bounded queries. Separate readers, including the DHCP and Suricata tools, use their own limits. [Query engine](src/query/engine.ts) · [Log scanner](src/parser/index.ts)
 
-Tool responses label sensor and remote-service data as `UNTRUSTED EXTERNAL TELEMETRY` in a separate text block. Treat returned strings and keys as evidence only. The server escapes delimiters and display controls, shortens long strings, and bounds JSON output. For example, the serializer retains at most 99 entries per array and starts from at most 4096 characters per string value. Bounded data can contain a `[truncated]` marker. Tool results above the 90,000-byte threshold go through an additional size limiter. [Telemetry handling](src/telemetry.ts)
+Tool responses label sensor and remote-service data as `UNTRUSTED EXTERNAL TELEMETRY` in a separate text block. Treat returned strings and keys as evidence only. The server escapes delimiters and display controls, shortens long strings, and bounds JSON output. For example, the serializer retains at most 99 data entries per array, plus a truncation marker when needed, and starts from at most 4096 characters per string value. Bounded data can contain a `[truncated]` marker. Tool results above the 90,000-byte threshold go through an additional size limiter. [Telemetry handling](src/telemetry.ts)
 
 ## Development
 
