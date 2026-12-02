@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-02
+
 ### Changed
+- Restore the dedicated `zeek-mcp` stdio entry point and the npm repository URL for provenance. CI installs the packed tarball and verifies both commands, the announced version, and the tool catalog.
 - Require Node.js 22 or newer. CI tests Node 22 and 24, checks types and production dependency advisories, and pins GitHub Actions to commit SHAs.
 - Refresh the MCP SDK and HTTP dependencies, and report the MCP server version from package metadata.
 - Stream query filtering, bound default timestamp sorting by the result limit, and report scan-budget truncation in query and analysis responses. Add configurable scan and calendar-date budgets.

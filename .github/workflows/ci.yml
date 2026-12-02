@@ -39,6 +39,7 @@ jobs:
       - run: npm audit
       - run: npm run build
       - run: npm test
+      - run: npm run test:package
 
   publish:
     needs: test
