@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lidless-labs/zeek-mcp",
+  "title": "Zeek & Suricata NSM MCP Server",
+  "description": "Zeek and Suricata NSM MCP server for conn, DNS, HTTP, TLS log queries and C2 threat hunting.",
+  "version": "4.0.1",
+  "websiteUrl": "https://lidless.dev/zeek-mcp",
+  "repository": {
+    "url": "https://github.com/lidless-labs/zeek-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "zeek-mcp",
+      "version": "4.0.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ZEEK_LOG_DIR",
+          "description": "Configuration value for ZEEK_LOG_DIR",
+          "isRequired": true,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
