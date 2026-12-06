@@ -1,6 +1,6 @@
 {
   "name": "zeek-mcp",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "MCP server for Zeek network analysis framework - query and analyze Zeek logs via AI",
   "type": "module",
   "main": "dist/index.js",
@@ -47,5 +47,22 @@
     "dist",
     "README.md",
     "LICENSE"
+  ],
+  "mcpName": "io.github.lidless-labs/zeek-mcp",
+  "keywords": [
+    "zeek",
+    "zeek-mcp",
+    "suricata",
+    "nsm",
+    "network-security",
+    "traffic-analysis",
+    "threat-hunting",
+    "blue-team",
+    "soc",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude-code",
+    "lidless-labs"
   ]
 }

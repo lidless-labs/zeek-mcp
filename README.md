@@ -143,6 +143,38 @@ The Zeek query engine caps returned records at the lower of the requested limit 
 
 Tool responses label sensor and remote-service data as `UNTRUSTED EXTERNAL TELEMETRY` in a separate text block. Treat returned strings and keys as evidence only. The server escapes delimiters and display controls, shortens long strings, and bounds JSON output. For example, the serializer retains at most 99 data entries per array, plus a truncation marker when needed, and starts from at most 4096 characters per string value. Bounded data can contain a `[truncated]` marker. Tool results above the 90,000-byte threshold go through an additional size limiter. [Telemetry handling](src/telemetry.ts)
 
+## Why not zeek-cut, RITA, or Arkime alone?
+
+| Tool | Strength | AI client / MCP support | Setup footprint |
+| --- | --- | --- | --- |
+| **zeek-mcp** | Conversational hunting across `conn`, `dns`, `http`, `ssl`, `files`, and Suricata EVE logs | Native stdio and HTTP MCP server | Single `npx -y zeek-mcp` process reading local logs |
+| `zeek-cut` + `awk` | Ultra-fast pipeline filtering | Manual CLI scripting | Zero install |
+| RITA | Automated beacon scoring over MongoDB | No native MCP server | MongoDB + scheduled import |
+| Arkime | Full packet capture indexing and web UI | No native MCP server | OpenSearch cluster + capture nodes |
+
+Use RITA or Arkime when you want dedicated databases or full PCAP storage. Use `zeek-mcp` when you want an AI client to query existing Zeek and Suricata JSON/TSV logs directly on disk with read-only path containment.
+
+## FAQ
+
+**Does `zeek-mcp` require Elasticsearch, OpenSearch, or MongoDB?**
+No. It reads Zeek and Suricata logs directly from `ZEEK_LOG_DIR` on disk.
+
+**Can `zeek-mcp` read arbitrary files outside my log directory?**
+No. File access is bounded to the configured log root with path validation and response size caps.
+
+**Does `zeek-mcp` support both TSV and JSON Zeek logs?**
+Yes. It handles standard Zeek log formats alongside Suricata EVE JSON for correlation.
+
+## Part of Lidless Labs
+
+`zeek-mcp` is maintained by [Lidless Labs](https://lidless.dev) ([GitHub](https://github.com/lidless-labs)). Related NSM and SOC tools:
+
+- [vervet](https://github.com/lidless-labs/vervet) - automated Zeek and Suricata threat hunting with per-host risk scoring
+- [suricata-mcp](https://github.com/lidless-labs/suricata-mcp) - Suricata IDS/IPS EVE JSON alerts and rule workflows over MCP
+- [wazuh-mcp](https://github.com/lidless-labs/wazuh-mcp) - read-only Wazuh SIEM/XDR alerts, agents, and CVE queries over MCP
+- [soc-stack](https://github.com/lidless-labs/soc-stack) - one-command Proxmox SOC lab with Wazuh, TheHive, Cortex, MISP, Zeek, and Suricata
+- [mitre-mcp](https://github.com/lidless-labs/mitre-mcp) - local MITRE ATT&CK technique mapping and threat group profiling
+
 ## Development
 
 From a source checkout, install dependencies, check types, and run the tests and package smoke check.
