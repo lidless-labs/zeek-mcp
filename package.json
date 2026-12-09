@@ -32,16 +32,16 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "undici": "^7.28.0",
+    "undici": "^8.14.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@lidless-labs/effect-operator-kit": "github:lidless-labs/effect-operator-kit#f4f674f42688bbf88af89861c8675638c91a8fce",
-    "@types/node": "^25.6.0",
-    "tsup": "^8.4.0",
+    "@types/node": "^26.6.11",
+    "tsup": "^9.0.0",
     "tsx": "^4.19.3",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.12"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "files": [
     "dist",
